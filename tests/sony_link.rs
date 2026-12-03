@@ -618,12 +618,10 @@ fn an_unrelated_io_error_is_left_alone() {
 
 /// `bdaddr_t`: `struct { uint8_t b[6]; } __attribute__((packed))`.
 #[repr(C, packed)]
-#[allow(dead_code)]
 struct BdAddr([u8; 6]);
 
 /// `struct sockaddr_rc`.
 #[repr(C)]
-#[allow(dead_code)]
 struct SockaddrRc {
     rc_family: u16,
     rc_bdaddr: BdAddr,
@@ -632,7 +630,6 @@ struct SockaddrRc {
 
 /// `struct sockaddr_l2`.
 #[repr(C)]
-#[allow(dead_code)]
 struct SockaddrL2 {
     l2_family: u16,
     l2_psm: u16,
