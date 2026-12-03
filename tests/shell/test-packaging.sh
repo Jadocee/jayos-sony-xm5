@@ -76,8 +76,8 @@ fi
 # The process script starts the daemon from where package() puts it unless
 # SONY_DAEMON says otherwise, and every suite that runs the script says
 # otherwise -- so nothing but this reads the default. It is the daemon among
-# _helpers, under /usr/bin: the two were renamed from qs-sony and qs-sonyd on
-# 2026-11-13, and a default left at the old name would start nothing.
+# _helpers, under /usr/bin: the two were renamed from qs-sony and qs-sonyd,
+# and a default left at the old name would start nothing.
 daemon=$(tr ' ' '\n' <<< "$helpers" | grep -E 'd$' | head -1)
 default=$(grep -vE '^[[:space:]]*#' "$ROOT/scripts/sony-daemon-process.sh" \
           | sed -n 's|^DAEMON="${SONY_DAEMON:-\([^}]*\)}"$|\1|p')

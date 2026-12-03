@@ -93,9 +93,9 @@ fi
 # `read_until_gone` and the engine's mailbox live in `bin/jayos-sonyd.rs`, which
 # is a binary: no integration test can call either, and `sony_daemon.rs` only
 # starts the process with a bluetoothctl of its own that lists nothing
-# connected -- deliberately, since 2026-11-06, its header says why -- so no
-# link is ever established and none ever ends. The behaviour is a two-line
-# mapping and the mapping is what goes stale, so the mapping is what is pinned.
+# connected -- deliberately, and its header says why -- so no link is ever
+# established and none ever ends. The behaviour is a two-line mapping and the
+# mapping is what goes stale, so the mapping is what is pinned.
 #
 # What it is about: `read` returning 0 is an orderly close -- the headphones
 # switched off -- and every other error is a fault. Both used to arrive at the

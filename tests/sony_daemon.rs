@@ -54,7 +54,7 @@ const READER: &str = env!("CARGO_BIN_EXE_jayos-sony");
 /// in).
 ///
 /// The two answers are BlueZ's own for that machine, as bluetoothctl's
-/// `client/main.c` gives them (BlueZ's master, read on 2026-11-05, not run):
+/// `client/main.c` gives them (BlueZ's master, read, not run):
 /// `cmd_devices` prints a line per device whose `Connected` is true and quits
 /// with EXIT_SUCCESS, so none prints nothing and exits 0; and `cmd_info` on an
 /// address the adapter does not know prints `Device <mac> not available`, then
