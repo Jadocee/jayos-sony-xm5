@@ -71,8 +71,13 @@ else
 
     # And that there are still exactly three of them to hold it. If a fourth
     # capture() test arrives without the lock, the count above stays at 3 and
-    # says nothing -- this is the half that notices.
-    CAPTURES=$(grep -cE '^[[:space:]]*(let [a-z_]+ = )?capture\(' <<<"$SONY_CODE" || true)
+    # says nothing -- this is the half that notices. Each call is counted
+    # wherever its line holds it, at the line's start, after a `let` or inside
+    # an `assert_eq!`: rustfmt moves a call from one of those to another as
+    # its line's length changes, and a count of the line's start and the `let`
+    # alone finds two of these three once rustfmt joins the third to its
+    # assert's line.
+    CAPTURES=$(grep -oE '(^|[^A-Za-z0-9_])capture\(' <<<"$SONY_CODE" | wc -l)
     if [[ "${CAPTURES:-0}" == "3" ]]; then
         pass "and there are still exactly three of them"
     else
