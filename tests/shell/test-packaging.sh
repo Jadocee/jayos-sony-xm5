@@ -198,5 +198,21 @@ else
 fi
 
 echo
+echo "tools/check.sh: Clippy and rustfmt beside the tests"
+# Read rather than run, as the mold case above is. Clippy over every target
+# with its warnings refused, through the tests' link array, and rustfmt's
+# check over the package, each listed as not exercised where its tool, or
+# cargo itself, is not installed.
+if grep -qxF '        run "clippy" env "${link[@]}" cargo clippy --locked --all-targets -- -D warnings' <<<"$CHECK_CODE" \
+   && grep -qxF '        run "rustfmt" cargo fmt --all --check' <<<"$CHECK_CODE" \
+   && grep -qxF '        SKIPPED+=("clippy")' <<<"$CHECK_CODE" \
+   && grep -qxF '        SKIPPED+=("rustfmt")' <<<"$CHECK_CODE" \
+   && grep -qxF '    SKIPPED+=("cargo test" "clippy" "rustfmt")' <<<"$CHECK_CODE"; then
+    pass "it refuses Clippy's warnings and checks rustfmt's format, each not exercised without its tool"
+else
+    bad "tools/check.sh does not refuse Clippy's warnings and check rustfmt's format, each not exercised without its tool"
+fi
+
+echo
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 [[ $FAIL -eq 0 ]]

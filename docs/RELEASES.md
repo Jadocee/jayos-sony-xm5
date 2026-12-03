@@ -45,8 +45,8 @@ and never pushed is no release. After the tag is made it is verified against
 and a tag that fails is deleted before anything is pushed.
 
 `tools/check.sh` is the whole gate, and it is honest about it: exit 2, "not
-exercised", where cargo or jq is missing, which the release refuses as it
-refuses a failure.
+exercised", where cargo, Clippy, rustfmt or jq is missing, which the release
+refuses as it refuses a failure.
 
 `.github/workflows/release.yml` runs on the pushed tag. It holds no key and
 makes no tag: `tools/publish-release.sh verify` asks again that the tag is
