@@ -38,16 +38,16 @@
 //! failure: every verb answers "not available" with a reason, and nothing here
 //! waits on it without a deadline.
 
-use sony_xm5::support::{cli::Args, emit, proc};
 use serde::Serialize;
 use serde_json::{json, Value};
+use sony_xm5::support::{cli::Args, emit, proc};
 use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::io::AsRawFd;
-use std::os::unix::net::UnixStream;
 #[cfg(test)]
 use std::os::unix::net::UnixListener;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc;
@@ -260,7 +260,9 @@ fn native_daemon() -> Option<PathBuf> {
 /// [`native_daemon`] with the program's directory passed in, so a test can
 /// point it somewhere without moving the test binary.
 fn native_daemon_beside(dir: Option<&Path>) -> Option<PathBuf> {
-    dir.map(|d| d.join(NATIVE_DAEMON)).filter(|at| executable(at)).or_else(|| proc::which(NATIVE_DAEMON))
+    dir.map(|d| d.join(NATIVE_DAEMON))
+        .filter(|at| executable(at))
+        .or_else(|| proc::which(NATIVE_DAEMON))
 }
 
 /// Where jayos's `qs-devices` is: its helpers' directory, then `PATH`.
@@ -276,7 +278,9 @@ fn inventory_program() -> Option<PathBuf> {
 
 /// The one test both lookups apply: a regular file someone may execute.
 fn executable(at: &Path) -> bool {
-    std::fs::metadata(at).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+    std::fs::metadata(at)
+        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
 }
 
 /// Whether anything on this machine can serve the state file.
@@ -560,7 +564,9 @@ fn summarise(data: &Value) -> Summary {
         // older or hand-written file is not made worse.
         name: field(data, "device")
             .and_then(|d| d.get("name").filter(|v| truthy(Some(v))))
-            .or_else(|| field(data, "device").and_then(|d| d.get("model").filter(|v| truthy(Some(v)))))
+            .or_else(|| {
+                field(data, "device").and_then(|d| d.get("model").filter(|v| truthy(Some(v))))
+            })
             .or_else(|| field(data, "name"))
             .or_else(|| field(data, "model"))
             .map(text_of)
@@ -671,7 +677,11 @@ fn inventory() -> Value {
 /// The pipe is drained on another thread so that a child which stops writing
 /// without exiting can still be given up on -- reading it here and then waiting
 /// would block in the read with no way out.
-fn capture(program: impl AsRef<std::ffi::OsStr>, args: &[String], limit: Duration) -> Option<String> {
+fn capture(
+    program: impl AsRef<std::ffi::OsStr>,
+    args: &[String],
+    limit: Duration,
+) -> Option<String> {
     let deadline = Instant::now() + limit;
 
     let mut child = Command::new(program)
@@ -942,10 +952,8 @@ fn main() -> ExitCode {
             // verb belongs to the daemon's protocol and not to ours: a flag it
             // defines would otherwise be parsed as one of ours and dropped.
             // The verb is argv[1], as it was in the Python.
-            let command: Vec<String> = std::env::args_os()
-                .skip(2)
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
+            let command: Vec<String> =
+                std::env::args_os().skip(2).map(|a| a.to_string_lossy().into_owned()).collect();
 
             if command.is_empty() {
                 return emit::failure("send needs a command");
@@ -1037,7 +1045,13 @@ fn decode(args: &Args) -> ExitCode {
     let mut out = Vec::new();
     for path in files {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let direction = if name.contains("-tx.") { "tx" } else if name.contains("-rx.") { "rx" } else { "unknown" };
+        let direction = if name.contains("-tx.") {
+            "tx"
+        } else if name.contains("-rx.") {
+            "rx"
+        } else {
+            "unknown"
+        };
         let bytes = match std::fs::read(&path) {
             Ok(b) => b,
             Err(e) => return emit::failure(format!("cannot read {}: {e}", path.display())),
@@ -1055,7 +1069,9 @@ fn decode(args: &Args) -> ExitCode {
                 "reading": format!("{:?}", payload::decode(f.data_type, &f.payload)),
                 "grounds": payload::grounds(f.data_type, &f.payload).map(|g| g.as_str()),
             })),
-            Err(e) => out.push(json!({ "file": name, "direction": direction, "error": format!("{e:?}") })),
+            Err(e) => {
+                out.push(json!({ "file": name, "direction": direction, "error": format!("{e:?}") }))
+            }
         }
     }
     emit::json(&out)
@@ -1074,8 +1090,10 @@ fn import(args: &Args) -> ExitCode {
         Some(Ok(c)) if (1..=30).contains(&c) => Some(c),
         Some(_) => return emit::failure("--channel is an RFCOMM server channel, 1 to 30"),
     };
-    let exclude: Vec<String> =
-        args.value("exclude").map(|e| e.split(',').map(str::to_string).collect()).unwrap_or_default();
+    let exclude: Vec<String> = args
+        .value("exclude")
+        .map(|e| e.split(',').map(str::to_string).collect())
+        .unwrap_or_default();
     // A name neither table declares matches no frame, so it would exclude
     // nothing -- and a mistyped `--exclude=PERI_RET_PARAMS` wrote the very
     // list it was typed to keep out, and said ok. Refused like a bad
@@ -1210,10 +1228,7 @@ mod tests {
             interpret_state("not json").unwrap_err().split(':').next(),
             Some("unreadable state file")
         );
-        assert_eq!(
-            interpret_state("[1, 2]").unwrap_err(),
-            "state file is not an object"
-        );
+        assert_eq!(interpret_state("[1, 2]").unwrap_err(), "state file is not an object");
         assert_eq!(
             interpret_state(r#"{"connected": true}"#).unwrap_err(),
             "state file has no schema_version"
@@ -1450,11 +1465,8 @@ mod tests {
 
     #[test]
     fn the_send_envelope_puts_ok_first() {
-        let text = serde_json::to_string(&Reply {
-            ok: true,
-            message: "anc enabled".to_string(),
-        })
-        .expect("the envelope serialises");
+        let text = serde_json::to_string(&Reply { ok: true, message: "anc enabled".to_string() })
+            .expect("the envelope serialises");
         assert_eq!(text, r#"{"ok":true,"message":"anc enabled"}"#);
     }
 
@@ -1464,10 +1476,7 @@ mod tests {
         assert_eq!(describe(&Error::from(ErrorKind::WouldBlock)), "timed out");
         assert_eq!(describe(&Error::from(ErrorKind::TimedOut)), "timed out");
         // Everything else is passed through as the system described it.
-        assert_eq!(
-            describe(&Error::new(ErrorKind::NotFound, "no such file")),
-            "no such file"
-        );
+        assert_eq!(describe(&Error::new(ErrorKind::NotFound, "no such file")), "no such file");
     }
 
     #[test]
@@ -1650,7 +1659,10 @@ mod tests {
         let uid = unsafe { libc::getuid() };
         assert_eq!(socket_path(), PathBuf::from(format!("/tmp/sony-headphones-{uid}/daemon.sock")));
         assert_eq!(socket_path(), sony_xm5::sony::socket_path());
-        assert_eq!(state_path(), PathBuf::from("/home/tester/.local/state/sony-headphones/status.json"));
+        assert_eq!(
+            state_path(),
+            PathBuf::from("/home/tester/.local/state/sony-headphones/status.json")
+        );
         assert_eq!(state_path(), sony_xm5::sony::state_file());
 
         env.set("XDG_RUNTIME_DIR", Some(Path::new("/run/user/tester")));
@@ -1702,7 +1714,8 @@ mod tests {
         assert_eq!(read_state_reason().expect_err("no file").0, Missing::Absent);
 
         std::fs::create_dir_all(state.join("sony-headphones")).expect("the state directory");
-        std::fs::write(state_path(), "{\"schema_version\":1,\"connected\":true}\n").expect("a document");
+        std::fs::write(state_path(), "{\"schema_version\":1,\"connected\":true}\n")
+            .expect("a document");
         let (why, said) = read_state_reason().expect_err("a document with no daemon behind it");
         assert_eq!(why, Missing::Stale);
         assert!(said.contains("not running"), "{said}");
@@ -1728,10 +1741,15 @@ mod tests {
         // qs-devices writes -- jayos holds its own output to the same file --
         // so a field renamed on either side fails a test on that side.
         let inventory: Value =
-            serde_json::from_str(include_str!("../../contract/qs-devices.example.json")).expect("valid JSON");
+            serde_json::from_str(include_str!("../../contract/qs-devices.example.json"))
+                .expect("valid JSON");
         let found = collect(&inventory, true, false);
         let names: Vec<&str> = found.iter().map(|e| e.name.as_str()).collect();
-        assert_eq!(names, ["WH-1000XM5", "WF-1000XM5"], "a mouse is not a headset, and a card with no battery still is");
+        assert_eq!(
+            names,
+            ["WH-1000XM5", "WF-1000XM5"],
+            "a mouse is not a headset, and a card with no battery still is"
+        );
         assert_eq!(found[0].battery, json!(80), "the battery is read from `percent`");
         assert!(found[0].sony && found[1].sony, "both are Sony models");
         assert_eq!(found[0].action, "start", "installed and not running offers a start");
@@ -1746,7 +1764,8 @@ mod tests {
         let dir = scratch("native");
         let daemon = dir.join(NATIVE_DAEMON);
         std::fs::write(&daemon, "#!/bin/sh\n").expect("a fake daemon");
-        std::fs::set_permissions(&daemon, std::fs::Permissions::from_mode(0o755)).expect("executable");
+        std::fs::set_permissions(&daemon, std::fs::Permissions::from_mode(0o755))
+            .expect("executable");
         let stale = scratch("native-stale");
         std::fs::copy(&daemon, stale.join(NATIVE_DAEMON)).expect("a stale copy");
 
@@ -1754,7 +1773,11 @@ mod tests {
         env.set("QS_BIN_DIR", Some(&stale));
         env.set("QS_BIN", Some(&stale));
         env.set("HOME", Some(&stale));
-        assert_eq!(native_daemon_beside(Some(&dir)), Some(daemon.clone()), "the sibling was not preferred");
+        assert_eq!(
+            native_daemon_beside(Some(&dir)),
+            Some(daemon.clone()),
+            "the sibling was not preferred"
+        );
         assert_eq!(
             start_command(native_daemon_beside(Some(&dir)).as_deref(), true),
             vec![daemon.to_string_lossy().into_owned()]
@@ -1767,7 +1790,8 @@ mod tests {
         assert_eq!(native_daemon_beside(None), proc::which(NATIVE_DAEMON));
 
         // A sibling that is there but not executable is not a daemon.
-        std::fs::set_permissions(&daemon, std::fs::Permissions::from_mode(0o644)).expect("not executable");
+        std::fs::set_permissions(&daemon, std::fs::Permissions::from_mode(0o644))
+            .expect("not executable");
         assert_eq!(native_daemon_beside(Some(&dir)), proc::which(NATIVE_DAEMON));
         for d in [&dir, &stale, &empty] {
             let _ = std::fs::remove_dir_all(d);
@@ -1783,13 +1807,18 @@ mod tests {
         let dir = scratch("inventory");
         let program = dir.join(INVENTORY);
         std::fs::write(&program, "#!/bin/sh\n").expect("a fake inventory");
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("executable");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+            .expect("executable");
         let nowhere = scratch("inventory-nowhere");
 
         env.set("HOME", Some(&nowhere));
         env.set("QS_BIN_DIR", Some(&dir));
         env.set("QS_BIN", Some(&nowhere));
-        assert_eq!(inventory_program(), Some(program.clone()), "QS_BIN_DIR was not looked in first");
+        assert_eq!(
+            inventory_program(),
+            Some(program.clone()),
+            "QS_BIN_DIR was not looked in first"
+        );
 
         // An empty QS_BIN_DIR is not an override, and QS_BIN is next.
         env.set("QS_BIN_DIR", Some(Path::new("")));
@@ -1892,11 +1921,8 @@ mod tests {
         // Holds ENV: spawning reads the whole environment block. See `ENV`.
         let _env = Env::hold();
         let start = Instant::now();
-        let out = capture(
-            "sh",
-            &["-c".to_string(), "sleep 30".to_string()],
-            Duration::from_millis(200),
-        );
+        let out =
+            capture("sh", &["-c".to_string(), "sleep 30".to_string()], Duration::from_millis(200));
         assert_eq!(out, None);
         assert!(start.elapsed() < Duration::from_secs(5));
     }
@@ -1917,9 +1943,6 @@ mod tests {
     fn a_missing_program_is_no_inventory() {
         // Holds ENV: spawning reads the whole environment block. See `ENV`.
         let _env = Env::hold();
-        assert_eq!(
-            capture("definitely-not-a-real-program-qs", &[], Duration::from_secs(1)),
-            None
-        );
+        assert_eq!(capture("definitely-not-a-real-program-qs", &[], Duration::from_secs(1)), None);
     }
 }

@@ -61,10 +61,23 @@ pub struct Peer {
 
 #[derive(Debug)]
 pub enum Input<'a> {
-    LinkUp { now: Millis, peer: Peer },
-    Bytes { now: Millis, bytes: &'a [u8] },
-    LinkDown { now: Millis, why: Down },
-    Command { now: Millis, id: ClientId, line: &'a str },
+    LinkUp {
+        now: Millis,
+        peer: Peer,
+    },
+    Bytes {
+        now: Millis,
+        bytes: &'a [u8],
+    },
+    LinkDown {
+        now: Millis,
+        why: Down,
+    },
+    Command {
+        now: Millis,
+        id: ClientId,
+        line: &'a str,
+    },
     /// Something outside the engine could not reach a headset, and this is
     /// what to say about it.
     ///
@@ -74,8 +87,13 @@ pub enum Input<'a> {
     /// between a Headphones page that says "not connected" and one that says
     /// "bluetoothctl is not installed", which is the whole of what a person
     /// needs to fix it.
-    Trouble { now: Millis, what: &'a str },
-    Tick { now: Millis },
+    Trouble {
+        now: Millis,
+        what: &'a str,
+    },
+    Tick {
+        now: Millis,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,7 +126,10 @@ pub enum Down {
 pub enum Effect {
     /// Put these bytes on the link, as they are. Already framed.
     Send(Vec<u8>),
-    Reply { id: ClientId, line: String },
+    Reply {
+        id: ClientId,
+        line: String,
+    },
     /// The document differs from the last one published; [`Session::document`]
     /// is what to write.
     Publish,
@@ -131,12 +152,22 @@ pub enum Note {
     BadFrame(frame::FrameError),
     /// The dispatch key of a message no decoder claims -- exactly what somebody
     /// adding one needs.
-    Unread { command: u8, kind: Option<u8>, len: usize },
-    Ambiguous { command: u8, kind: Option<u8>, len: usize },
+    Unread {
+        command: u8,
+        kind: Option<u8>,
+        len: usize,
+    },
+    Ambiguous {
+        command: u8,
+        kind: Option<u8>,
+        len: usize,
+    },
     Refused(encode::Refusal),
     /// An ACK arrived with nothing outstanding, or for a sequence we are not
     /// waiting on. Not fatal, and not silent either.
-    StrayAck { seq: u8 },
+    StrayAck {
+        seq: u8,
+    },
     /// A client's command became a frame, and this is how well-founded that
     /// frame is.
     ///
@@ -146,7 +177,12 @@ pub enum Note {
     /// in the reply, which stays the bare `ok` the C++ daemon sends: a client
     /// written against either reads `ok` and nothing else, and no reader of
     /// ours would do anything with the tier but print it.
-    Sent { command: u8, kind: u8, tier: &'static str, set: &'static str },
+    Sent {
+        command: u8,
+        kind: u8,
+        tier: &'static str,
+        set: &'static str,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -581,7 +617,8 @@ impl Session {
                     if f.pending.out.command() == Some(ALERT_SET_PARAM)
                         && self.expect_drop == Some(ExpectDrop::Sent)
                     {
-                        self.expect_drop = Some(ExpectDrop::Until(self.last_now + self.limits.drop_window));
+                        self.expect_drop =
+                            Some(ExpectDrop::Until(self.last_now + self.limits.drop_window));
                     }
                     if let Some(id) = f.pending.waiting {
                         out.push(Effect::Reply { id, line: "ok".to_string() });
@@ -704,7 +741,9 @@ impl Session {
                 // Every answer replaces the last expectation: a no, or a yes
                 // to a message that promises nothing, leaves none.
                 self.expect_drop = match (self.facts.alert(), &verb) {
-                    (Some((message, _)), Verb::Alert(true)) if payload::alert_disconnects(message) => {
+                    (Some((message, _)), Verb::Alert(true))
+                        if payload::alert_disconnects(message) =>
+                    {
                         Some(ExpectDrop::Queued)
                     }
                     _ => None,
@@ -787,7 +826,9 @@ impl Session {
             }
         }
         let Some(pending) = self.outbox.pop_front() else { return };
-        if pending.out.command() == Some(ALERT_SET_PARAM) && self.expect_drop == Some(ExpectDrop::Queued) {
+        if pending.out.command() == Some(ALERT_SET_PARAM)
+            && self.expect_drop == Some(ExpectDrop::Queued)
+        {
             self.expect_drop = Some(ExpectDrop::Sent);
         }
         let seq = self.tx_seq;
@@ -826,7 +867,9 @@ impl Session {
         let compat = encode::COMPAT_AMBIENT_RANGE;
         self.state.ambient_range = match self.facts.ambient_range(voice) {
             Some(stated) => match stated.within(compat.min, compat.max) {
-                Some(r) => state::AmbientRange { min: r.min, max: r.max, step: r.step, from_device: true },
+                Some(r) => {
+                    state::AmbientRange { min: r.min, max: r.max, step: r.step, from_device: true }
+                }
                 None => state::AmbientRange { min: 0, max: 0, step: 0, from_device: true },
             },
             None => state::AmbientRange::default(),

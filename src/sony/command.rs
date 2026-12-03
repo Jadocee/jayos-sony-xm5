@@ -101,11 +101,17 @@ pub enum Command {
     Dsee(bool),
     EqualizerPreset(String),
     /// One equaliser band: a 1-based index and a signed step.
-    EqBand { index: i32, value: i32 },
+    EqBand {
+        index: i32,
+        value: i32,
+    },
     /// The clear-bass shelf: a signed step.
     ClearBass(i32),
     /// One of the headset's OWN named on/off settings, by the name it gave.
-    GeneralSetting { key: String, on: bool },
+    GeneralSetting {
+        key: String,
+        on: bool,
+    },
     /// `quality` or `stable`.
     ConnectionPriority(String),
     /// 0..=100.
@@ -255,7 +261,9 @@ pub fn parse_words(words: &[&str]) -> Result<Command, String> {
             let index = words[1].parse::<i32>();
             let value = words[2].parse::<i32>();
             match (index, value) {
-                (Ok(index), Ok(value)) if (1..=10).contains(&index) && (-10..=10).contains(&value) => {
+                (Ok(index), Ok(value))
+                    if (1..=10).contains(&index) && (-10..=10).contains(&value) =>
+                {
                     Ok(Command::EqBand { index, value })
                 }
                 _ => Err("eq-band takes a band from 1 to 10 and a step from -10 to 10".to_string()),
@@ -355,8 +363,14 @@ pub const GRAMMAR: &[Form] = &[
     Form { form: "eq-preset <preset>", examples: &["eq-preset off", "eq-preset bright"] },
     Form { form: "eq-band <1..10> <-10..10>", examples: &["eq-band 1 -10", "eq-band 10 10"] },
     Form { form: "clear-bass <-10..10>", examples: &["clear-bass -10", "clear-bass 10"] },
-    Form { form: "general <setting> on|off", examples: &["general multipoint on", "general touch_panel off"] },
-    Form { form: "connection quality|stable", examples: &["connection quality", "connection stable"] },
+    Form {
+        form: "general <setting> on|off",
+        examples: &["general multipoint on", "general touch_panel off"],
+    },
+    Form {
+        form: "connection quality|stable",
+        examples: &["connection quality", "connection stable"],
+    },
     Form { form: "volume 0..100", examples: &["volume 0", "volume 100"] },
     Form {
         form: "playback play|pause|next|previous",

@@ -144,42 +144,51 @@ fn the_emitted_frame_decodes_back_to_what_was_asked_for() {
 
     type Check = fn(&Reading) -> bool;
     let cases: Vec<(Verb, Check)> = vec![
-        (Verb::Noise("anc".into()), |r| {
-            matches!(r, Reading::Noise(n) if n.mode == payload::NoiseMode::Anc)
-        }),
-        (Verb::Noise("ambient".into()), |r| {
-            matches!(r, Reading::Noise(n) if n.mode == payload::NoiseMode::Ambient)
-        }),
-        (Verb::Noise("off".into()), |r| {
-            matches!(r, Reading::Noise(n) if n.mode == payload::NoiseMode::Off)
-        }),
-        (Verb::AmbientLevel(7), |r| {
-            matches!(r, Reading::Noise(n) if n.ambient_level == Some(7))
-        }),
-        (Verb::FocusOnVoice(true), |r| {
-            matches!(r, Reading::Noise(n) if n.focus_on_voice == Some(true))
-        }),
-        (Verb::SpeakToChat(true), |r| {
-            matches!(r, Reading::SpeakToChat(s) if s.enabled == Some(payload::Switch::On))
-        }),
-        (Verb::SpeakToChat(false), |r| {
-            matches!(r, Reading::SpeakToChat(s) if s.enabled == Some(payload::Switch::Off))
-        }),
-        (Verb::Dsee(true), |r| {
-            matches!(r, Reading::Dsee(d) if d.enabled == Some(payload::Switch::On))
-        }),
-        (Verb::Dsee(false), |r| {
-            matches!(r, Reading::Dsee(d) if d.enabled == Some(payload::Switch::Off))
-        }),
-        (Verb::EqualizerPreset("rock".into()), |r| {
-            matches!(r, Reading::Equalizer(e) if e.preset == 0x01)
-        }),
-        (Verb::EqualizerPreset("gaming".into()), |r| {
-            matches!(r, Reading::Equalizer(e) if e.preset == 0x20)
-        }),
-        (Verb::EqualizerPreset("heavy".into()), |r| {
-            matches!(r, Reading::Equalizer(e) if e.preset == 0x30)
-        }),
+        (
+            Verb::Noise("anc".into()),
+            |r| matches!(r, Reading::Noise(n) if n.mode == payload::NoiseMode::Anc),
+        ),
+        (
+            Verb::Noise("ambient".into()),
+            |r| matches!(r, Reading::Noise(n) if n.mode == payload::NoiseMode::Ambient),
+        ),
+        (
+            Verb::Noise("off".into()),
+            |r| matches!(r, Reading::Noise(n) if n.mode == payload::NoiseMode::Off),
+        ),
+        (Verb::AmbientLevel(7), |r| matches!(r, Reading::Noise(n) if n.ambient_level == Some(7))),
+        (
+            Verb::FocusOnVoice(true),
+            |r| matches!(r, Reading::Noise(n) if n.focus_on_voice == Some(true)),
+        ),
+        (
+            Verb::SpeakToChat(true),
+            |r| matches!(r, Reading::SpeakToChat(s) if s.enabled == Some(payload::Switch::On)),
+        ),
+        (
+            Verb::SpeakToChat(false),
+            |r| matches!(r, Reading::SpeakToChat(s) if s.enabled == Some(payload::Switch::Off)),
+        ),
+        (
+            Verb::Dsee(true),
+            |r| matches!(r, Reading::Dsee(d) if d.enabled == Some(payload::Switch::On)),
+        ),
+        (
+            Verb::Dsee(false),
+            |r| matches!(r, Reading::Dsee(d) if d.enabled == Some(payload::Switch::Off)),
+        ),
+        (
+            Verb::EqualizerPreset("rock".into()),
+            |r| matches!(r, Reading::Equalizer(e) if e.preset == 0x01),
+        ),
+        (
+            Verb::EqualizerPreset("gaming".into()),
+            |r| matches!(r, Reading::Equalizer(e) if e.preset == 0x20),
+        ),
+        (
+            Verb::EqualizerPreset("heavy".into()),
+            |r| matches!(r, Reading::Equalizer(e) if e.preset == 0x30),
+        ),
         (Verb::Volume(100), |r| matches!(r, Reading::Volume { device_level: 30 })),
         (Verb::Volume(0), |r| matches!(r, Reading::Volume { device_level: 0 })),
         // 000093 carries steps 14 0b 0a 0d 09 0c -- clear bass +10, then the
@@ -221,7 +230,8 @@ fn the_emitted_frame_decodes_back_to_what_was_asked_for() {
     ];
 
     for (verb, wanted) in cases {
-        let out = encode::encode(&facts, &verb).unwrap_or_else(|e| panic!("{verb:?}: {}", e.message()));
+        let out =
+            encode::encode(&facts, &verb).unwrap_or_else(|e| panic!("{verb:?}: {}", e.message()));
         let mut back = out.payload.clone();
         back[0] = out.ret_twin().expect("a twin");
         let reading = payload::decode(out.data_type, &back);
@@ -237,9 +247,9 @@ fn a_changed_value_moves_exactly_the_byte_it_should() {
     let base = as_set("000069");
 
     for (verb, offset) in [
-        (Verb::Noise("anc".into()), 4usize),  // ncAsmMode, and effect at 3
-        (Verb::FocusOnVoice(true), 5),        // ambientSoundMode
-        (Verb::AmbientLevel(12), 6),          // ambientSoundLevelValue
+        (Verb::Noise("anc".into()), 4usize), // ncAsmMode, and effect at 3
+        (Verb::FocusOnVoice(true), 5),       // ambientSoundMode
+        (Verb::AmbientLevel(12), 6),         // ambientSoundLevelValue
     ] {
         let out = encode::encode(&facts, &verb).expect("a frame");
         let differing: Vec<usize> =
@@ -331,7 +341,10 @@ fn a_band_write_carries_the_whole_curve_because_the_message_has_no_short_form() 
             if i == moved {
                 assert_ne!(sent[i], steps[i], "{verb:?} did not move step {i}");
             } else {
-                assert_eq!(sent[i], steps[i], "{verb:?} disturbed step {i}, which it does not name");
+                assert_eq!(
+                    sent[i], steps[i],
+                    "{verb:?} disturbed step {i}, which it does not name"
+                );
             }
         }
     }
@@ -403,7 +416,8 @@ fn an_unnamed_band_array_is_refused_rather_than_guessed_at() {
         DataType::DataMdr,
         &[0x57, 0x00, 0xa0, 0x0a, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06],
     );
-    let out = encode::encode(&ten, &Verb::EqBand { index: 10, value: -6 }).expect("a ten-band frame");
+    let out =
+        encode::encode(&ten, &Verb::EqBand { index: 10, value: -6 }).expect("a ten-band frame");
     assert_eq!(out.payload[13], 0x00, "band ten at -6 is byte zero when the bias is six");
     // BOTH EDGES, and the positive one is the load-bearing half. A mutation
     // that replaced the device's bound with a constant -10..=10 was caught on
@@ -493,7 +507,10 @@ fn the_inquired_type_is_never_a_constant() {
     match encode::encode(&facts, &Verb::Noise("anc".into())) {
         Err(Refusal::Ambiguous { between, command, kind, len, .. }) => {
             assert_eq!((command, kind, len), (0x68, 0x13, 7));
-            assert_eq!(between, ["NcAsmSetParamNcOnOffAsmOnOff", "NcAsmSetParamNcOnOffAsmSeamless"]);
+            assert_eq!(
+                between,
+                ["NcAsmSetParamNcOnOffAsmOnOff", "NcAsmSetParamNcOnOffAsmSeamless"]
+            );
         }
         other => panic!("the 0x13 collision produced {other:?}"),
     }
@@ -545,10 +562,7 @@ fn the_captured_device_gates_the_verbs_it_should() {
     // not the same problem and must not read the same.
     let mut mute = Facts::blank();
     mute.observe(DataType::DataMdr, &payload_of("000101"));
-    assert!(matches!(
-        encode::encode(&mute, &Verb::Dsee(true)),
-        Err(Refusal::NotAdvertised { .. })
-    ));
+    assert!(matches!(encode::encode(&mute, &Verb::Dsee(true)), Err(Refusal::NotAdvertised { .. })));
 }
 
 #[test]
@@ -658,10 +672,16 @@ fn the_write_gate_is_one_table() {
     // The four pairs an index-into-the-enum map would swap. `EQ_PRESETS`
     // lists heavy..soft before gaming..fps_3; `EqPresetId` declares them the
     // other way round.
-    for (name, want) in
-        [("heavy", 0x30u8), ("clear", 0x31), ("hard", 0x32), ("soft", 0x33), ("gaming", 0x20),
-         ("fps_1", 0x21), ("fps_2", 0x22), ("fps_3", 0x23)]
-    {
+    for (name, want) in [
+        ("heavy", 0x30u8),
+        ("clear", 0x31),
+        ("hard", 0x32),
+        ("soft", 0x33),
+        ("gaming", 0x20),
+        ("fps_1", 0x21),
+        ("fps_2", 0x22),
+        ("fps_3", 0x23),
+    ] {
         let at = EQ_PRESETS.iter().position(|p| *p == name).expect("a known preset");
         assert_eq!(ids[at], want, "{name}");
     }
@@ -693,7 +713,10 @@ fn the_playback_verb_stands_on_the_reference_client_and_says_so() {
     let facts = captured_facts();
     let out = encode::encode(&facts, &Verb::Playback("pause".into())).expect("a frame");
     assert_eq!(out.evidence.tier(), "reference-client");
-    assert!(matches!(out.evidence, Evidence::ReferenceClient { set: "SetPlayStatusPlaybackController", .. }));
+    assert!(matches!(
+        out.evidence,
+        Evidence::ReferenceClient { set: "SetPlayStatusPlaybackController", .. }
+    ));
     // PlaybackControl: PAUSE = 0x01, PLAY = 0x07, TRACK_UP = 0x02,
     // TRACK_DOWN = 0x03. The reference restricts the field to exactly those
     // four, which is what settles next/previous as TRACK_* and not GROUP_*.
@@ -711,7 +734,9 @@ fn the_playback_verb_stands_on_the_reference_client_and_says_so() {
         Err(Refusal::NotAdvertised { .. })
     ));
     for function in 0xA1u8..=0xA4 {
-        assert!(encode::encode(&only_table_one(&[function]), &Verb::Playback("play".into())).is_ok());
+        assert!(
+            encode::encode(&only_table_one(&[function]), &Verb::Playback("play".into())).is_ok()
+        );
     }
 
     // And on what it last said. DISABLE at offset 2 of its play-status reply
@@ -756,7 +781,10 @@ fn the_connection_mode_is_written_in_the_form_the_headset_answered_in() {
     // Advertised and not yet answered: the device side, not this port's.
     for function in [0xE1u8, 0xE3] {
         assert!(matches!(
-            encode::encode(&only_table_one(&[function]), &Verb::ConnectionPriority("quality".into())),
+            encode::encode(
+                &only_table_one(&[function]),
+                &Verb::ConnectionPriority("quality".into())
+            ),
             Err(Refusal::NotRead { .. })
         ));
     }
@@ -780,7 +808,10 @@ fn the_connection_mode_is_written_in_the_form_the_headset_answered_in() {
         assert_eq!(out.ret_twin(), Some(0xE7));
         let mut back = out.payload.clone();
         back[0] = 0xE7;
-        assert_eq!(payload::decode(DataType::DataMdr, &back), Reading::Connection { kind: 0x02, prior });
+        assert_eq!(
+            payload::decode(DataType::DataMdr, &back),
+            Reading::Connection { kind: 0x02, prior }
+        );
     }
 
     // Answered at 0x00: `e8 00 <PriorMode>`, THIRD PARTY -- the header's own
@@ -915,10 +946,7 @@ fn the_queries_ask_for_every_family_the_corpus_answers() {
     }
     unasked.sort_unstable();
     unasked.dedup();
-    assert!(
-        unasked.is_empty(),
-        "the corpus answers messages nothing asks for: {unasked:02x?}"
-    );
+    assert!(unasked.is_empty(), "the corpus answers messages nothing asks for: {unasked:02x?}");
 }
 
 #[test]
@@ -952,17 +980,26 @@ fn nothing_is_asked_that_the_device_did_not_advertise() {
     let mut system: Vec<u8> =
         gets.iter().filter(|q| q.command() == Some(0xF6)).filter_map(|q| q.kind()).collect();
     system.sort_unstable();
-    assert_eq!(system, vec![0x01, 0x03, 0x06, 0x0C, 0x0F], "auto-pause, assignable, wear, S2C, gesture");
+    assert_eq!(
+        system,
+        vec![0x01, 0x03, 0x06, 0x0C, 0x0F],
+        "auto-pause, assignable, wear, S2C, gesture"
+    );
 
     // The codec: one COMMON_GET_STATUS, at AUDIO_CODEC, on table 1, because
     // this device advertises CODEC_INDICATOR (t1 0x12).
-    let codec: Vec<(u8, DataType)> =
-        gets.iter().filter(|q| q.command() == Some(0x12)).map(|q| (q.kind().unwrap(), q.data_type)).collect();
+    let codec: Vec<(u8, DataType)> = gets
+        .iter()
+        .filter(|q| q.command() == Some(0x12))
+        .map(|q| (q.kind().unwrap(), q.data_type))
+        .collect();
     assert_eq!(codec, vec![(0x02, DataType::DataMdr)]);
     // Gated on that function and not on a neighbour: a table 1 carrying only
     // 0x12 is asked, one carrying only UPSCALING_INDICATOR (0x13) is not.
     assert!(
-        encode::feature_gets(&only_table_one(&[0x12])).iter().any(|q| q.command() == Some(0x12) && q.kind() == Some(0x02)),
+        encode::feature_gets(&only_table_one(&[0x12]))
+            .iter()
+            .any(|q| q.command() == Some(0x12) && q.kind() == Some(0x02)),
         "CODEC_INDICATOR alone did not earn the codec query"
     );
     assert!(
@@ -1079,7 +1116,8 @@ fn an_nc_asm_write_mirrors_the_layout_the_headset_answered_in() {
     assert_eq!(out.evidence.tier(), "mirrored-capture");
 
     // 0x22 and 0x01 are read, and not written.
-    for frame in [&[0x67u8, 0x22, 0x01, 0x01, 0x00, 0x05][..], &[0x67, 0x01, 0x01, 0x01, 0x01][..]] {
+    for frame in [&[0x67u8, 0x22, 0x01, 0x01, 0x00, 0x05][..], &[0x67, 0x01, 0x01, 0x01, 0x01][..]]
+    {
         let facts = ncasm_facts(&[0x67], &[frame]);
         assert!(
             matches!(write(&facts, Verb::Noise("off".into())), Err(Refusal::UnknownVariant { .. })),
@@ -1097,21 +1135,29 @@ fn the_ambient_level_is_held_to_the_range_the_headset_stated() {
     let facts = ncasm_facts(&[0x6B], &[reading, capability]);
 
     assert!(encode::encode(&facts, &Verb::AmbientLevel(12)).is_ok());
-    let refused = encode::encode(&facts, &Verb::AmbientLevel(15)).expect_err("15 is past the headset's 12");
-    assert!(matches!(&refused, Refusal::OutOfDeviceRange { min: 1, max: 12, step: 1, .. }), "{refused:?}");
+    let refused =
+        encode::encode(&facts, &Verb::AmbientLevel(15)).expect_err("15 is past the headset's 12");
+    assert!(
+        matches!(&refused, Refusal::OutOfDeviceRange { min: 1, max: 12, step: 1, .. }),
+        "{refused:?}"
+    );
     assert_eq!(refused.clone().side(), Side::Device);
     assert!(refused.message().contains("1 to 12"), "{}", refused.message());
 
     // With focus on voice the VOICE range applies, step and all.
     let voiced = ncasm_facts(&[0x6B], &[&[0x67, 0x17, 0x01, 0x01, 0x01, 0x01, 0x04], capability]);
     assert!(encode::encode(&voiced, &Verb::AmbientLevel(6)).is_ok());
-    let odd = encode::encode(&voiced, &Verb::AmbientLevel(5)).expect_err("5 is off the step of two");
+    let odd =
+        encode::encode(&voiced, &Verb::AmbientLevel(5)).expect_err("5 is off the step of two");
     assert!(odd.message().contains("in steps of 2"), "{}", odd.message());
 
     // A range stated at another type is not evidence about this one, and
     // with no range the compatibility bound applies.
     let other = ncasm_facts(&[0x6B], &[reading, &[0x61, 0x19, 0x01, 0x00, 0x01, 0x05, 0x01]]);
-    assert!(encode::encode(&other, &Verb::AmbientLevel(20)).is_ok(), "a 0x19 range bound a 0x17 write");
+    assert!(
+        encode::encode(&other, &Verb::AmbientLevel(20)).is_ok(),
+        "a 0x19 range bound a 0x17 write"
+    );
     let none = ncasm_facts(&[0x6B], &[reading]);
     assert!(encode::encode(&none, &Verb::AmbientLevel(20)).is_ok());
     assert!(matches!(
@@ -1150,7 +1196,13 @@ fn table_two_is_asked_what_its_own_functions_name() {
     // AND volume adjustment). Exactly the five replies the corpus holds.
     assert_eq!(
         asked(&captured_facts()),
-        vec![no2(&[0x32, 0x02]), no2(&[0x36, 0x02]), no2(&[0x5A, 0x03]), no2(&[0x46, 0x01]), no2(&[0x46, 0x20])]
+        vec![
+            no2(&[0x32, 0x02]),
+            no2(&[0x36, 0x02]),
+            no2(&[0x5A, 0x03]),
+            no2(&[0x46, 0x01]),
+            no2(&[0x46, 0x20])
+        ]
     );
 
     // The plan's synthetic case: HBS_1, classic-only pairing, and the
@@ -1158,19 +1210,29 @@ fn table_two_is_asked_what_its_own_functions_name() {
     // safe-listening type is 0x00, pairing is asked at 0x00, and there is no
     // volume query.
     let got = asked(&only_table_two(&[0x50, 0x30, 0x41]));
-    assert_eq!(got, vec![no2(&[0x32, 0x00]), no2(&[0x36, 0x00]), no2(&[0x5A, 0x00]), no2(&[0x46, 0x01])]);
+    assert_eq!(
+        got,
+        vec![no2(&[0x32, 0x00]), no2(&[0x36, 0x00]), no2(&[0x5A, 0x00]), no2(&[0x46, 0x01])]
+    );
     assert!(!got.contains(&no2(&[0x46, 0x20])), "a volume asked of a headset that has none");
 
     // libmdr's safe-listening order: HBS_1, HBS_2, TWS_1, TWS_2, first only.
-    for (functions, kind) in [(&[0x53u8, 0x51][..], 0x01u8), (&[0x53, 0x52], 0x02), (&[0x53], 0x03)] {
-        let sl: Vec<_> = asked(&only_table_two(functions)).into_iter().filter(|(_, p)| p[0] == 0x5A).collect();
+    for (functions, kind) in [(&[0x53u8, 0x51][..], 0x01u8), (&[0x53, 0x52], 0x02), (&[0x53], 0x03)]
+    {
+        let sl: Vec<_> =
+            asked(&only_table_two(functions)).into_iter().filter(|(_, p)| p[0] == 0x5A).collect();
         assert_eq!(sl, vec![no2(&[0x5A, kind])], "{functions:02x?}");
     }
 
     // Each voice-guidance form at its own `VoiceGuidanceInquiredType`
     // (T2:606-618), one function at a time, so no two can trade types.
-    for (function, kind) in [(0x40u8, 0x00u8), (0x41, 0x01), (0x42, 0x01), (0x44, 0x02), (0x45, 0x03)] {
-        let vg: Vec<_> = asked(&only_table_two(&[function])).into_iter().filter(|(_, p)| p == &[0x46, kind]).collect();
+    for (function, kind) in
+        [(0x40u8, 0x00u8), (0x41, 0x01), (0x42, 0x01), (0x44, 0x02), (0x45, 0x03)]
+    {
+        let vg: Vec<_> = asked(&only_table_two(&[function]))
+            .into_iter()
+            .filter(|(_, p)| p == &[0x46, kind])
+            .collect();
         assert_eq!(vg, vec![no2(&[0x46, kind])], "t2 0x{function:02x}");
     }
 
@@ -1206,7 +1268,9 @@ fn a_setting_name_two_slots_answer_to_is_refused_rather_than_guessed() {
         }
         facts
     };
-    let write = |facts: &Facts, key: &str| encode::encode(facts, &Verb::GeneralSetting { key: key.into(), on: true });
+    let write = |facts: &Facts, key: &str| {
+        encode::encode(facts, &Verb::GeneralSetting { key: key.into(), on: true })
+    };
 
     // Two slots trimming to `multipoint`: the trimmed key is refused by
     // name, with both slots listed, on the device's side.

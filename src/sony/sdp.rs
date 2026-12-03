@@ -280,7 +280,12 @@ const MAX_ATTRIBUTE_BYTES: u16 = 640;
 ///
 /// `continuation` is what a previous response asked to be echoed back, or
 /// empty on the first request.
-pub fn search_request(transaction: u16, service: Uuid, attribute: u16, continuation: &[u8]) -> Vec<u8> {
+pub fn search_request(
+    transaction: u16,
+    service: Uuid,
+    attribute: u16,
+    continuation: &[u8],
+) -> Vec<u8> {
     let mut params = Vec::with_capacity(64);
 
     // ServiceSearchPattern: a sequence holding the one UUID.

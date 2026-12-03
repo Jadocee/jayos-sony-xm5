@@ -38,8 +38,8 @@
 //! that the target device does NOT use. Capability handling is written from the
 //! support tables rather than from the fixtures for exactly that reason.
 
-pub mod frame;
 pub mod encode;
+pub mod frame;
 pub mod payload;
 
 /// The frame's type byte.

@@ -76,8 +76,8 @@ fi
 # The process script starts the daemon from where package() puts it unless
 # SONY_DAEMON says otherwise, and every suite that runs the script says
 # otherwise -- so nothing but this reads the default. It is the daemon among
-# _helpers, under /usr/bin: the two were renamed from qs-sony and qs-sonyd on
-# 2026-11-13, and a default left at the old name would start nothing.
+# _helpers, under /usr/bin: the two were renamed from qs-sony and qs-sonyd,
+# and a default left at the old name would start nothing.
 daemon=$(tr ' ' '\n' <<< "$helpers" | grep -E 'd$' | head -1)
 default=$(grep -vE '^[[:space:]]*#' "$ROOT/scripts/sony-daemon-process.sh" \
           | sed -n 's|^DAEMON="${SONY_DAEMON:-\([^}]*\)}"$|\1|p')
@@ -195,6 +195,22 @@ if grep -qxF '    run "cargo test" env "${link[@]}" cargo test --locked --quiet'
     pass "tools/check.sh tests through it, falling back only with no ld.mold, listed as not exercised"
 else
     bad "tools/check.sh's cargo test does not link through .cargo/config.toml's mold, falling back only without it"
+fi
+
+echo
+echo "tools/check.sh: Clippy and rustfmt beside the tests"
+# Read rather than run, as the mold case above is. Clippy over every target
+# with its warnings refused, through the tests' link array, and rustfmt's
+# check over the package, each listed as not exercised where its tool, or
+# cargo itself, is not installed.
+if grep -qxF '        run "clippy" env "${link[@]}" cargo clippy --locked --all-targets -- -D warnings' <<<"$CHECK_CODE" \
+   && grep -qxF '        run "rustfmt" cargo fmt --all --check' <<<"$CHECK_CODE" \
+   && grep -qxF '        SKIPPED+=("clippy")' <<<"$CHECK_CODE" \
+   && grep -qxF '        SKIPPED+=("rustfmt")' <<<"$CHECK_CODE" \
+   && grep -qxF '    SKIPPED+=("cargo test" "clippy" "rustfmt")' <<<"$CHECK_CODE"; then
+    pass "it refuses Clippy's warnings and checks rustfmt's format, each not exercised without its tool"
+else
+    bad "tools/check.sh does not refuse Clippy's warnings and check rustfmt's format, each not exercised without its tool"
 fi
 
 echo

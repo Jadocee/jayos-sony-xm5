@@ -15,10 +15,10 @@
 # jayos-sony-xm5`); docs/RELEASES.md here has the whole account.
 #
 # The same shapes as jayos-audio's tools/lib/release.sh, which this file was
-# copied from on 2026-11-12, and as JayOS's own, where a release is a signed
-# tag too -- so the owner signs all three with one key and one habit. The
-# version is semantic here rather than a date, since JayOS's recipe and
-# contract copy say which version of this package they were written against.
+# copied from, and as JayOS's own, where a release is a signed tag too -- so
+# one key and one habit sign all three. The version is semantic here rather
+# than a date, since JayOS's recipe and contract copy say which version of
+# this package they were written against.
 
 RELEASE_VERSION_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 

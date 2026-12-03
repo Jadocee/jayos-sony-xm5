@@ -25,9 +25,9 @@ which kind of evidence stands behind it.
 | `scripts/sony-daemon-process.sh` | Starts and stops the daemon, keeps its stderr, removes its document on stop. Knows nothing about whether it *should* run; that is the shell's setting. |
 | `contract/` | What JayOS tests its side against: a real state document, every key it carries, the command language, the model prefixes. Generated; see `contract/README.md`. |
 | `packaging/arch/PKGBUILD` | Builds and installs this checkout. |
-| `docs/` | `PROTOCOL.md`, the map; `EVIDENCE.md`, what each claim stands on; `OUTSTANDING.md`, what a WH-1000XM5 capture would still settle; `PLAN.md`, jayos's plan 23 that list was worked from, moved here; `CAPTURE.md`, how to make one; `RELEASES.md`, how a release is made. |
+| `docs/` | `PROTOCOL.md`, the map; `EVIDENCE.md`, what each claim stands on; `OUTSTANDING.md`, what a WH-1000XM5 capture would still settle; `CAPTURE.md`, how to make one; `RELEASES.md`, how a release is made. |
 | `tools/acceptance.sh` | That capture session, scripted. `--dry-run` says every step and runs none. |
-| `tools/release.sh`, `tools/publish-release.sh` | A release: the owner's signed tag, and what `.github/workflows/release.yml` checks and publishes. |
+| `tools/release.sh`, `tools/publish-release.sh` | A release: the signed tag, and what `.github/workflows/release.yml` checks and publishes. |
 
 ## Installing
 
@@ -37,8 +37,8 @@ On Arch, from a checkout:
 
 That installs `jayos-sonyd` and `jayos-sony` to `/usr/bin` and the process script to
 `/usr/lib/jayos-sony-xm5/sony-daemon-process`. The two were `qs-sonyd` and
-`qs-sony`, the names they had in JayOS, until the owner's call of 2026-11-13
-renamed them before the first release; nothing reads the old names. JayOS carries a recipe of its
+`qs-sony`, the names they had in JayOS, until they were renamed on 2026-11-13,
+before the first release; nothing reads the old names. JayOS carries a recipe of its
 own that fetches this repository, and offers it from its Headphones and
 Devices pages when a Sony headset is connected and this is not installed.
 
@@ -50,10 +50,11 @@ The daemon is off until something starts it. In JayOS that is the
 
     tools/check.sh
 
-Runs `cargo test --locked`, the shell suites in `tests/shell/`, and a syntax
-check over every tracked script. Exit 0 is clean, 1 is a failure, 2 is "could
-not run" (no cargo, no jq) -- which is not the same answer as clean and is not
-reported as one.
+Runs `cargo test --locked`, Clippy over every target with its warnings
+refused, rustfmt's check against `rustfmt.toml`, the shell suites in
+`tests/shell/`, and a syntax check over every tracked script. Exit 0 is clean,
+1 is a failure, 2 is "could not run" (no cargo, Clippy, rustfmt or jq) --
+which is not the same answer as clean and is not reported as one.
 
 No test reaches the machine's Bluetooth, so the package's `check()` is safe on
 a machine with a headset connected: the daemons the tests start are given a
@@ -64,15 +65,17 @@ inherited the build's `PATH` and dialled whatever was connected;
 
 ## Linking
 
-The Rust is linked with [mold](https://github.com/rui314/mold), by JayOS's
-owner's call of 2026-11-13. `packaging/arch/PKGBUILD`'s `build()` and
+The Rust is linked with [mold](https://github.com/rui314/mold), as JayOS's
+own is, since 2026-11-13. `packaging/arch/PKGBUILD`'s `build()` and
 `check()` append `-C link-arg=-fuse-ld=mold` to `RUSTFLAGS`, after makepkg's
 own and once, and `makedepends` names `mold`. `RUSTFLAGS` and not a cargo
 config, because makepkg sets `RUSTFLAGS`, which cargo takes in place of every
 config's flags. `.cargo/config.toml` gives cargo run in this tree the same
 flag, and `tools/check.sh` links with Rust's own LLD where mold is not
-installed, and lists that as not exercised. `tests/shell/test-packaging.sh`
-holds each of these.
+installed, and lists that as not exercised, which refuses a release, so the
+release workflow installs mold before the check.
+`tests/shell/test-packaging.sh` holds each of these but the last, which
+`tests/shell/test-release.sh` holds.
 
 Run on 2026-11-13 under rustc 1.97.0 and mold 2.30.0: build() in 34 s and
 check() in 21 s, run as makepkg runs them, `jayos-sony` and `jayos-sonyd` both
@@ -81,12 +84,11 @@ found nothing to fix. Not run: Arch's makepkg.conf and Arch's mold 3.0.0.
 
 ## Releases
 
-A release is a signed tag, `vMAJOR.MINOR.PATCH`, on `main`, made by the
-owner with `tools/release.sh`; JayOS builds the release its recipe pins, not
-`main`. `docs/RELEASES.md` has how one is made, what is refused, and the
-owner's steps before the first. None exists yet; `.github/allowed_signers`
-holds the owner's key since 2026-11-16, so the first can be made once `main`
-has it.
+A release is a signed tag, `vMAJOR.MINOR.PATCH`, on `main`, made with
+`tools/release.sh` in a checkout that holds the release key; JayOS builds the
+release its recipe pins, not `main`. `docs/RELEASES.md` has how one is made,
+what is refused, and the steps taken by hand before the first. `v1.0.0` is the
+first, and the release JayOS's recipe pins.
 
 ## Licence
 

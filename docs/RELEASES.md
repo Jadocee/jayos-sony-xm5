@@ -7,8 +7,7 @@ checkout recipe's `pkgver` (`tests/shell/test-release.sh` holds all three to
 each other). The first is `1.0.0`, the crate's version since it moved out of
 JayOS.
 
-JayOS builds a release and nothing else, by the owner's call on 2026-11-12:
-"Add releases to jayos-bluetooth and jayos-sony-xm5". Its recipe,
+JayOS builds a release and nothing else, since 2026-11-12. Its recipe,
 `pkgbuilds/jayos-sony-xm5/PKGBUILD` there, pins one by tag and by commit, and
 its suites hold the Headphones page, `sony-daemon.sh` and the doctor to the
 same release's `contract/` and `scripts/sony-daemon-process.sh`, which it
@@ -17,10 +16,10 @@ built whatever `main` held at the moment of the build, so two machines that
 built a day apart could hold two packages under one version, and JayOS's copy
 of the contract could name a commit `main` had moved past.
 
-The scripts are jayos-audio's (Jadocee/jayos-denoise, its `tools/release.sh`,
+The scripts are jayos-audio's (Jadocee/jayos-audio, its `tools/release.sh`,
 `tools/lib/release.sh` and `tools/publish-release.sh`), copied on 2026-11-12
-with the package's name, so the owner signs this repository's releases,
-jayos-audio's and JayOS's own with one key and one habit. What this copy adds
+with the package's name, so one key and one habit sign this repository's
+releases, jayos-audio's and JayOS's own. What this copy adds
 is the crate's version: a tag over a `Cargo.toml` that still names the
 release before would install a daemon reporting another version than the one
 JayOS pinned.
@@ -46,8 +45,8 @@ and never pushed is no release. After the tag is made it is verified against
 and a tag that fails is deleted before anything is pushed.
 
 `tools/check.sh` is the whole gate, and it is honest about it: exit 2, "not
-exercised", where cargo or jq is missing, which the release refuses as it
-refuses a failure.
+exercised", where mold, cargo, Clippy, rustfmt or jq is missing, which the
+release refuses as it refuses a failure.
 
 `.github/workflows/release.yml` runs on the pushed tag. It holds no key and
 makes no tag: `tools/publish-release.sh verify` asks again that the tag is
@@ -58,6 +57,11 @@ runs at the tag; `notes` writes the release's notes, the commits since the
 release before it, counting only tags that verify as releases; and `publish`
 makes the GitHub release with them.
 
+Ubuntu's runner has no mold, the linker the recipe builds with, so the
+workflow installs it from Ubuntu's archive before the check. Without it the
+check lists that link as not exercised and exits 2, and the release is
+refused, as `v1.0.0`'s was.
+
 Then, in JayOS, `tools/package-release.sh jayos-sony-xm5 <version> --apply`
 pins the release: it fetches the tag, verifies it against JayOS's own
 `.github/allowed_signers`, writes its version and commit into the recipe, and
@@ -66,7 +70,7 @@ vendors its `contract/` and `sony-daemon-process` into
 change to JayOS, made and committed there, and its suites say whether the
 release still fits.
 
-## The owner's steps
+## The steps taken by hand
 
 Once, before the first release:
 
@@ -101,6 +105,13 @@ branch refusal removed, a stranger-signed tag kept rather than deleted, a
 failing check let through, and `verify` letting a tag off `main` through --
 and the suite failed on all five.
 
-Read, not run: the workflow on GitHub's runners, `gh release create` against
-GitHub, JayOS's `tools/package-release.sh` against this repository, and a
-release of it, of which none exists yet.
+RUN, on GitHub's runners, the workflow for `v1.0.0` on 2026-11-16, which
+refused the release at the check: the runner had no mold, so the check listed
+the link through it as not exercised and exited 2, and nothing was published.
+The tag stands, and JayOS's recipe pins it by tag and commit, which a release
+page does not enter into.
+
+Read, not run: the step that installs mold before the check, added on
+2026-12-03; `gh release create` against GitHub; JayOS's
+`tools/package-release.sh` against this repository; and a release page of it,
+of which none exists yet.

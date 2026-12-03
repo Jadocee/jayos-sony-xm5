@@ -256,7 +256,8 @@ pub fn unpack(bytes: &[u8]) -> Result<Frame, FrameError> {
     let data_type = DataType::from_wire(header.first().copied().unwrap_or(0));
     let seq = header.get(1).copied().unwrap_or(0);
 
-    let len_bytes: [u8; 4] = header.get(2..6).and_then(|s| s.try_into().ok()).ok_or(FrameError::BodyTooShort)?;
+    let len_bytes: [u8; 4] =
+        header.get(2..6).and_then(|s| s.try_into().ok()).ok_or(FrameError::BodyTooShort)?;
     let declared = u32::from_be_bytes(len_bytes) as usize;
 
     let payload = summed.get(HEADER_LEN..).unwrap_or(&[]);

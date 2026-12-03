@@ -27,7 +27,8 @@ fn root() -> PathBuf {
 }
 
 fn corpus_document() -> String {
-    let frames = replay::received_frames(&root().join("tests/fixtures/mdr")).expect("the corpus reads");
+    let frames =
+        replay::received_frames(&root().join("tests/fixtures/mdr")).expect("the corpus reads");
     replay::document(&frames, "WF-1000XM5", DAEMON_VERSION)
 }
 
@@ -43,7 +44,8 @@ fn corpus_document() -> String {
 /// not read a field the contract does not promise. The bytes are the
 /// header's layout (`AlertNotifyParamFixedMessage`, T1:2080) and nothing more.
 fn alert_document() -> String {
-    let mut frames = replay::received_frames(&root().join("tests/fixtures/mdr")).expect("the corpus reads");
+    let mut frames =
+        replay::received_frames(&root().join("tests/fixtures/mdr")).expect("the corpus reads");
     frames.push(frame::pack(DataType::DataMdr, 0, &[0x99, 0x00, 0x07, 0x01]));
     replay::document(&frames, "WF-1000XM5", DAEMON_VERSION)
 }
@@ -230,7 +232,11 @@ fn every_command_the_parser_has_is_in_the_grammar() {
             reached.insert(name);
         }
     }
-    assert_eq!(reached.len(), 17, "a Command variant has no example in GRAMMAR: reached {reached:?}");
+    assert_eq!(
+        reached.len(),
+        17,
+        "a Command variant has no example in GRAMMAR: reached {reached:?}"
+    );
 }
 
 #[test]

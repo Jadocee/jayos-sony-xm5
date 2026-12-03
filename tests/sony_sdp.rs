@@ -30,25 +30,18 @@ use sony_xm5::sony::sdp::{self, Element, SdpError, Uuid};
 fn protocol_descriptor_list() -> Vec<u8> {
     vec![
         // Sequence, 1-byte length: the AttributeLists, holding one record.
-        0x35, 0x16,
-        //   Sequence, 1-byte length: one record's (id, value) pairs.
+        0x35, 0x16, //   Sequence, 1-byte length: one record's (id, value) pairs.
         0x35, 0x14,
         //     Unsigned int, 2 bytes: attribute id 0x0004,
         //     ProtocolDescriptorList.
         0x09, 0x00, 0x04,
         //     Sequence, 1-byte length: the protocol stack, outermost first.
-        0x35, 0x0F,
-        //       Sequence: L2CAP, and the PSM it is reached on.
-        0x35, 0x06,
-        //         UUID, 2 bytes: 0x0100, L2CAP.
-        0x19, 0x01, 0x00,
-        //         Unsigned int, 2 bytes: PSM 3.
-        0x09, 0x00, 0x03,
-        //       Sequence: RFCOMM, and the channel. THE ANSWER.
-        0x35, 0x05,
-        //         UUID, 2 bytes: 0x0003, RFCOMM.
-        0x19, 0x00, 0x03,
-        //         Unsigned int, 1 byte: channel 9.
+        0x35, 0x0F, //       Sequence: L2CAP, and the PSM it is reached on.
+        0x35, 0x06, //         UUID, 2 bytes: 0x0100, L2CAP.
+        0x19, 0x01, 0x00, //         Unsigned int, 2 bytes: PSM 3.
+        0x09, 0x00, 0x03, //       Sequence: RFCOMM, and the channel. THE ANSWER.
+        0x35, 0x05, //         UUID, 2 bytes: 0x0003, RFCOMM.
+        0x19, 0x00, 0x03, //         Unsigned int, 1 byte: channel 9.
         0x08, 0x09,
     ]
 }
