@@ -662,10 +662,8 @@ fn a_headset_that_answers_after_a_retry_is_ready_with_no_error_left_behind() {
     let value: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
     assert_eq!(value["phase"], "connecting", "still in the handshake");
 
-    let mut now = t + 3;
-    for wire in script() {
+    for (now, wire) in (t + 3..).zip(script()) {
         session.step(Input::Bytes { now, bytes: &wire });
-        now += 1;
     }
     let value: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
     assert_eq!(value["phase"], "ready");
@@ -687,10 +685,8 @@ fn a_hang_up_mid_handshake_does_not_queue_the_feature_queries() {
         .filter(|w| frame::unpack(w).map(|f| f.payload.first() == Some(&0x07)).unwrap_or(false))
         .collect();
     assert_eq!(tables.len(), 2, "both support-function replies");
-    let mut now = 1u64;
-    for wire in &tables {
+    for (now, wire) in (1u64..).zip(&tables) {
         session.step(Input::Bytes { now, bytes: wire });
-        now += 1;
     }
     let value: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
     assert_eq!(value["phase"], "ready", "the tables bring the phase to ready");
@@ -1110,12 +1106,10 @@ fn nothing_outstanding_does_not_mean_the_headset_has_finished_answering() {
     let mut session = fresh();
     let mut quiet_and_empty = 0;
     let mut ever_quiet = 0;
-    let mut now = 1u64;
     session.step(Input::LinkUp { now: 0, peer: peer() });
 
-    for wire in script() {
+    for (now, wire) in (1u64..).zip(script()) {
         session.step(Input::Bytes { now, bytes: &wire });
-        now += 1;
         if session.deadline().is_some() {
             continue;
         }
