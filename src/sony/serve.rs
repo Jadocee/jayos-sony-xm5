@@ -193,12 +193,7 @@ pub fn bind(socket: &Path) -> Result<Bound, BindError> {
     let c_lock = super::c_name("daemon.lock")?;
     // SAFETY: dir_fd is a valid directory descriptor; c_lock outlives the call.
     let lock_fd = unsafe {
-        libc::openat(
-            dir_fd,
-            c_lock.as_ptr(),
-            libc::O_RDWR | libc::O_CREAT | libc::O_CLOEXEC,
-            0o600,
-        )
+        libc::openat(dir_fd, c_lock.as_ptr(), libc::O_RDWR | libc::O_CREAT | libc::O_CLOEXEC, 0o600)
     };
     if lock_fd < 0 {
         return Err(BindError::Io(std::io::Error::last_os_error()));
@@ -229,9 +224,8 @@ pub fn bind(socket: &Path) -> Result<Bound, BindError> {
     let c_socket = super::c_name(socket_name)?;
     let mut stat: libc::stat = unsafe { std::mem::zeroed() };
     // SAFETY: dir_fd valid, c_socket outlives the call, stat is live.
-    let rc = unsafe {
-        libc::fstatat(dir_fd, c_socket.as_ptr(), &mut stat, libc::AT_SYMLINK_NOFOLLOW)
-    };
+    let rc =
+        unsafe { libc::fstatat(dir_fd, c_socket.as_ptr(), &mut stat, libc::AT_SYMLINK_NOFOLLOW) };
     if rc == 0 {
         if (stat.st_mode & libc::S_IFMT) == libc::S_IFSOCK {
             // SAFETY: dir_fd valid, c_socket outlives the call.
@@ -265,7 +259,9 @@ pub fn bind(socket: &Path) -> Result<Bound, BindError> {
     // somebody put at the same name since.
     let mut made: libc::stat = unsafe { std::mem::zeroed() };
     // SAFETY: dir_fd valid, c_socket outlives the call, made is live.
-    if unsafe { libc::fstatat(dir_fd, c_socket.as_ptr(), &mut made, libc::AT_SYMLINK_NOFOLLOW) } != 0 {
+    if unsafe { libc::fstatat(dir_fd, c_socket.as_ptr(), &mut made, libc::AT_SYMLINK_NOFOLLOW) }
+        != 0
+    {
         return Err(BindError::Io(std::io::Error::last_os_error()));
     }
 
@@ -338,12 +334,12 @@ impl Bound {
             let dispatch = Arc::clone(&dispatch);
             let live_now = Arc::clone(&live);
             let id = ClientId(next.fetch_add(1, Ordering::SeqCst));
-            let spawned = std::thread::Builder::new()
-                .name("jayos-sonyd-client".to_string())
-                .spawn(move || {
+            let spawned = std::thread::Builder::new().name("jayos-sonyd-client".to_string()).spawn(
+                move || {
                     converse(stream, id, dispatch.as_ref(), limits);
                     live_now.fetch_sub(1, Ordering::SeqCst);
-                });
+                },
+            );
             if spawned.is_err() {
                 // Out of threads. The count must come back down or the daemon
                 // answers "too many clients" forever after.
@@ -375,7 +371,12 @@ impl Stopper {
 }
 
 /// One connection: read a line, answer it, close.
-fn converse<D: Dispatch + ?Sized>(mut stream: UnixStream, id: ClientId, dispatch: &D, limits: Limits) {
+fn converse<D: Dispatch + ?Sized>(
+    mut stream: UnixStream,
+    id: ClientId,
+    dispatch: &D,
+    limits: Limits,
+) {
     let _ = stream.set_read_timeout(Some(limits.idle));
     let _ = stream.set_write_timeout(Some(limits.idle));
 

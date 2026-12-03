@@ -467,10 +467,7 @@ mod tests {
         // A command line with two typos in it is one someone will retype from
         // this message, and a message naming half of them earns a second run.
         let a = parse(&["audit", "--dry-run", "--forse"]);
-        assert_eq!(
-            a.unknown_flags(&["force"]),
-            vec!["dry-run".to_string(), "forse".to_string()]
-        );
+        assert_eq!(a.unknown_flags(&["force"]), vec!["dry-run".to_string(), "forse".to_string()]);
     }
 
     #[test]

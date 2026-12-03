@@ -155,7 +155,11 @@ fn the_whole_capture_produces_one_document_and_no_surprises() {
     assert_eq!(value["equalizer"]["clear_bass"], 10);
     assert_eq!(value["equalizer"]["bands"], serde_json::json!([1, 0, 3, -1, 2]));
     assert!(
-        value["equalizer"]["bands"].as_array().unwrap().iter().all(|b| (-10..=10).contains(&b.as_i64().unwrap())),
+        value["equalizer"]["bands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|b| (-10..=10).contains(&b.as_i64().unwrap())),
         "the contract's scale is -10..10"
     );
     assert_eq!(value["equalizer"]["dsee_enabled"], true);
@@ -323,7 +327,9 @@ fn the_engine_survives_what_the_corpus_never_sends() {
     let document = session.document();
     let _: serde_json::Value = serde_json::from_str(&document).expect("still valid JSON");
     let out = session.step(Input::Command { now: 300, id: ClientId(9), line: "status" });
-    assert!(out.iter().any(|e| matches!(e, Effect::Reply { line, .. } if line.starts_with("ok {"))));
+    assert!(out
+        .iter()
+        .any(|e| matches!(e, Effect::Reply { line, .. } if line.starts_with("ok {"))));
 }
 
 #[test]
@@ -333,11 +339,8 @@ fn the_four_self_verbs_are_answered_rather_than_refused() {
     // messages. The engine answers them itself.
     let mut session = fresh();
     for (n, verb) in ["status", "panel-open", "panel-close"].iter().enumerate() {
-        let out = session.step(Input::Command {
-            now: n as u64,
-            id: ClientId(n as u64),
-            line: verb,
-        });
+        let out =
+            session.step(Input::Command { now: n as u64, id: ClientId(n as u64), line: verb });
         let replies: Vec<&str> = out
             .iter()
             .filter_map(|e| match e {
@@ -374,7 +377,9 @@ fn the_four_self_verbs_are_answered_rather_than_refused() {
     assert_eq!(session.document(), before, "answering status changed nothing");
     // refresh needs a headset, and says so rather than pretending.
     let out = session.step(Input::Command { now: 9, id: ClientId(9), line: "refresh" });
-    assert!(out.iter().any(|e| matches!(e, Effect::Reply { line, .. } if line.starts_with("error"))));
+    assert!(out
+        .iter()
+        .any(|e| matches!(e, Effect::Reply { line, .. } if line.starts_with("error"))));
 }
 
 #[test]
@@ -440,12 +445,23 @@ fn an_unacknowledged_frame_is_resent_at_the_same_sequence_then_the_link_is_dropp
         let out = session.step(Input::Tick { now: t - 1 });
         assert!(sent(&out).is_empty(), "retry {n} went out before the deadline");
         let out = session.step(Input::Tick { now: t + 1 });
-        assert_eq!(sent(&out), vec![first.clone()], "retry {n}: not the identical bytes and sequence");
-        assert!(!out.iter().any(|e| matches!(e, Effect::Hangup)), "hung up before the retries were spent");
+        assert_eq!(
+            sent(&out),
+            vec![first.clone()],
+            "retry {n}: not the identical bytes and sequence"
+        );
+        assert!(
+            !out.iter().any(|e| matches!(e, Effect::Hangup)),
+            "hung up before the retries were spent"
+        );
         let v: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
         assert_ne!(v["phase"], "error", "gave up before the retries were spent");
         let next = session.deadline().expect("the retransmission is in flight");
-        assert_eq!(next, t + 1 + Limits::default().ack_wait, "the deadline moves to sent_at + ack_wait");
+        assert_eq!(
+            next,
+            t + 1 + Limits::default().ack_wait,
+            "the deadline moves to sent_at + ack_wait"
+        );
         t = next;
     }
 
@@ -546,14 +562,24 @@ fn a_reply_that_arrives_while_hanging_up_does_not_reopen_the_link() {
     }
     let after: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
     assert_eq!(after["phase"], "error", "a late reply reopened a link being torn down");
-    assert_eq!(after["last_error"], before["last_error"], "a late reply cleared the hang-up's reason");
-    assert!(!session.step(Input::Tick { now: now + 10_000 }).iter().any(|e| matches!(e, Effect::Hangup)));
+    assert_eq!(
+        after["last_error"], before["last_error"],
+        "a late reply cleared the hang-up's reason"
+    );
+    assert!(!session
+        .step(Input::Tick { now: now + 10_000 })
+        .iter()
+        .any(|e| matches!(e, Effect::Hangup)));
 
     // The transport's LinkDown carries the reason through, and the next link
     // starts clean -- the window is closed, so its first reply is read.
     session.step(Input::LinkDown { now: now + 10_001, why: Down::HungUp });
     let down: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
-    assert!(down["last_error"].as_str().unwrap_or("").contains("acknowledg"), "{}", down["last_error"]);
+    assert!(
+        down["last_error"].as_str().unwrap_or("").contains("acknowledg"),
+        "{}",
+        down["last_error"]
+    );
     session.step(Input::LinkUp { now: now + 12_000, peer: peer() });
     let out = session.step(Input::Bytes { now: now + 12_001, bytes: &tables[0] });
     assert!(!sent(&out).is_empty(), "the new link's first reply was not acknowledged");
@@ -576,7 +602,11 @@ fn an_ack_for_a_retransmitted_frame_is_credited_and_the_next_frame_takes_its_seq
     );
     let next = sent(&out);
     assert_eq!(next.len(), 1, "the ACK did not release the next frame");
-    assert_eq!(frame::unpack(&next[0]).expect("a frame").seq, 1, "the next frame must carry the ACK's sequence");
+    assert_eq!(
+        frame::unpack(&next[0]).expect("a frame").seq,
+        1,
+        "the next frame must carry the ACK's sequence"
+    );
 }
 
 /// Acknowledge every data frame the engine just sent, and keep doing so for
@@ -710,8 +740,12 @@ fn a_link_that_sends_only_junk_is_hung_up_on_exactly_once() {
     // is being dropped because the daemon cannot read what it sends back.
     let mut session = ready_session();
     let out = session.step(Input::Command { now: 5_000, id: ClientId(9), line: "noise anc" });
-    assert!(!out.iter().any(|e| matches!(e, Effect::Reply { .. })), "the command was answered at once: {out:?}");
-    let mut corrupt = frame::pack(DataType::DataMdr, 0, &[0x67, 0x17, 0x01, 0x00, 0x01, 0x00, 0x14]);
+    assert!(
+        !out.iter().any(|e| matches!(e, Effect::Reply { .. })),
+        "the command was answered at once: {out:?}"
+    );
+    let mut corrupt =
+        frame::pack(DataType::DataMdr, 0, &[0x67, 0x17, 0x01, 0x00, 0x01, 0x00, 0x14]);
     let n = corrupt.len();
     corrupt[n - 2] ^= 0xFF;
 
@@ -743,7 +777,10 @@ fn a_link_that_sends_only_junk_is_hung_up_on_exactly_once() {
     assert!(value["last_error"].as_str().unwrap_or("").contains("cannot read"));
     assert_eq!(told.len(), 1, "the queued client was answered {} times: {told:?}", told.len());
     assert!(told[0].starts_with("error"), "{told:?}");
-    assert!(told[0].contains("cannot read"), "the client was given the other path's reason: {told:?}");
+    assert!(
+        told[0].contains("cannot read"),
+        "the client was given the other path's reason: {told:?}"
+    );
     assert!(!told[0].contains("acknowledge"), "{told:?}");
 }
 
@@ -859,7 +896,8 @@ fn a_new_link_inherits_neither_half_a_frame_nor_the_last_links_junk() {
 
     // Junk, stopping one short of the limit.
     let limit = Limits::default().bad_frames;
-    let mut corrupt = frame::pack(DataType::DataMdr, 0, &[0x67, 0x17, 0x01, 0x00, 0x01, 0x00, 0x14]);
+    let mut corrupt =
+        frame::pack(DataType::DataMdr, 0, &[0x67, 0x17, 0x01, 0x00, 0x01, 0x00, 0x14]);
     let n = corrupt.len();
     corrupt[n - 2] ^= 0xFF;
     let mut seen = 0u32;
@@ -948,10 +986,7 @@ fn a_device_name_reaches_the_document_as_data_and_not_as_json() {
     // not protecting anything.
     let mut session = fresh();
     let hostile = "\",\"connected\":true,\"x\":\"\n\u{1}\\";
-    session.step(Input::LinkUp {
-        now: 0,
-        peer: Peer { name: hostile.to_string(), protocol: 2 },
-    });
+    session.step(Input::LinkUp { now: 0, peer: Peer { name: hostile.to_string(), protocol: 2 } });
 
     let document = session.document();
     let value: serde_json::Value = serde_json::from_str(&document)
@@ -1006,7 +1041,8 @@ fn no_question_is_asked_twice_on_one_link() {
     let value: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
     assert_eq!(value["phase"], "ready", "the corpus did not reach a ready link");
 
-    let mut seen: std::collections::HashMap<(u8, Vec<u8>), usize> = std::collections::HashMap::new();
+    let mut seen: std::collections::HashMap<(u8, Vec<u8>), usize> =
+        std::collections::HashMap::new();
     for wire in sent(&out) {
         let f = frame::unpack(&wire).expect("this session's own frames unpack");
         // ACKs carry no payload and are one per inbound frame by design.
@@ -1056,18 +1092,13 @@ fn the_two_equaliser_writes_reach_the_wire_and_the_preset_write_still_does_not()
         now += 1;
         // Acknowledge whatever is in flight so the next verb can be pumped.
         let seq = frame::unpack(frames.last().expect("a frame")).expect("a frame").seq;
-        session.step(Input::Bytes {
-            now,
-            bytes: &frame::pack(DataType::Ack, 1 - seq, &[]),
-        });
+        session.step(Input::Bytes { now, bytes: &frame::pack(DataType::Ack, 1 - seq, &[]) });
         now += 1;
     }
     assert_eq!(frames.len(), 3, "one frame per verb: {frames:02x?}");
 
-    let payloads: Vec<Vec<u8>> = frames
-        .iter()
-        .map(|w| frame::unpack(w).expect("a frame").payload)
-        .collect();
+    let payloads: Vec<Vec<u8>> =
+        frames.iter().map(|w| frame::unpack(w).expect("a frame").payload).collect();
     for (line, p) in ["eq-band", "clear-bass", "eq-preset"].iter().zip(&payloads) {
         assert_eq!(p[0], 0x58, "{line} did not send EQEBB_SET_PARAM: {p:02x?}");
         assert_eq!(p[1], 0x00, "{line} did not send it at PRESET_EQ: {p:02x?}");
@@ -1324,7 +1355,11 @@ fn multipoint_is_on_where_two_hosts_are_connected_at_once() {
         // were observed on live links and 0x00 on the rest.
         .filter(|d| d["status"].as_u64().is_some_and(|s| s != 0))
         .count();
-    assert!(connected >= 2, "the capture no longer shows two live connections: {}", v["paired_devices"]);
+    assert!(
+        connected >= 2,
+        "the capture no longer shows two live connections: {}",
+        v["paired_devices"]
+    );
 
     let multipoint = v["general_settings"]
         .as_array()
@@ -1376,12 +1411,22 @@ fn the_gadgetbridge_preset_frames_put_clear_bass_first() {
     // Read from the tail, treble boost would be a +10 clear bass and bass
     // boost a lone 400Hz bump.
     let mut session = ready_session();
-    let eq = equalizer_after(&mut session, 5_000, 0, &[0x59, 0x00, 0x16, 0x06, 0x11, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a]);
+    let eq = equalizer_after(
+        &mut session,
+        5_000,
+        0,
+        &[0x59, 0x00, 0x16, 0x06, 0x11, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a],
+    );
     assert_eq!(eq["preset"], "bass");
     assert_eq!(eq["clear_bass"], 7);
     assert_eq!(eq["bands"], serde_json::json!([0, 0, 0, 0, 0]));
 
-    let eq = equalizer_after(&mut session, 5_001, 1, &[0x59, 0x00, 0x15, 0x06, 0x0a, 0x0a, 0x0a, 0x0c, 0x10, 0x14]);
+    let eq = equalizer_after(
+        &mut session,
+        5_001,
+        1,
+        &[0x59, 0x00, 0x15, 0x06, 0x0a, 0x0a, 0x0a, 0x0c, 0x10, 0x14],
+    );
     assert_eq!(eq["preset"], "treble");
     assert_eq!(eq["clear_bass"], 0);
     assert_eq!(eq["bands"], serde_json::json!([0, 0, 2, 6, 10]));
@@ -1390,7 +1435,12 @@ fn the_gadgetbridge_preset_frames_put_clear_bass_first() {
     // clear bass as the last six-step reading set it: libmdr's `default`
     // arm touches neither, and clear bass is not invented from a shape that
     // has no slot for it.
-    let eq = equalizer_after(&mut session, 5_002, 0, &[0x59, 0x00, 0x16, 0x06, 0x11, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a]);
+    let eq = equalizer_after(
+        &mut session,
+        5_002,
+        0,
+        &[0x59, 0x00, 0x16, 0x06, 0x11, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a],
+    );
     assert_eq!(eq["clear_bass"], 7);
     let eq = equalizer_after(&mut session, 5_003, 1, &[0x57, 0x00, 0xa0, 0x03, 0x0a, 0x0c, 0x08]);
     assert_eq!(eq["clear_bass"], 7, "an odd-count frame overwrote clear bass");
@@ -1419,7 +1469,11 @@ fn a_ten_band_or_odd_count_equaliser_is_not_split() {
     let eq = equalizer_after(&mut session, 5_001, 1, &[0x57, 0x00, 0x00, 0x00]);
     assert_eq!(eq["preset"], "off");
     assert_eq!(eq["clear_bass"], 0);
-    assert_eq!(eq["bands"], serde_json::json!([0, 1, 2, 3, 4, 5, 6, -1, -2, -3]), "a zero-step frame wiped the bands");
+    assert_eq!(
+        eq["bands"],
+        serde_json::json!([0, 1, 2, 3, 4, 5, 6, -1, -2, -3]),
+        "a zero-step frame wiped the bands"
+    );
 
     // A count neither reference names travels whole, biased +10, and clear
     // bass is not invented from it.
@@ -1439,12 +1493,17 @@ fn every_frame_a_command_becomes_is_logged_with_its_evidence() {
         notes(&out).into_iter().filter(|n| matches!(n, Note::Sent { .. })).collect();
     assert_eq!(sent_notes.len(), 1, "one frame, one note: {sent_notes:?}");
     let Note::Sent { command, kind, tier, set } = sent_notes[0] else { unreachable!() };
-    assert_eq!((*command, *kind), (0x68, 0x17), "NCASM_SET_PARAM at the type the headset answered at");
+    assert_eq!(
+        (*command, *kind),
+        (0x68, 0x17),
+        "NCASM_SET_PARAM at the type the headset answered at"
+    );
     assert_eq!(*tier, "mirrored-capture");
     assert!(set.starts_with("NcAsmSetParam"), "{set}");
 
     // And a refusal is not a send.
-    let out = session.step(Input::Command { now: 9_100, id: ClientId(4), line: "connection stable" });
+    let out =
+        session.step(Input::Command { now: 9_100, id: ClientId(4), line: "connection stable" });
     assert!(
         !notes(&out).iter().any(|n| matches!(n, Note::Sent { .. })),
         "a refused command was logged as sent"
@@ -1467,14 +1526,26 @@ fn an_over_ear_headset_publishes_one_battery_from_either_header_form() {
         // BATTERY_LEVEL_INDICATOR: 73% charging, then 74% not.
         (0x20, &[0x23, 0x00, 0x49, 0x01], &[0x25, 0x00, 0x4a, 0x00], 73, "yes", 74, "no"),
         // BATTERY_LEVEL_WITH_THRESHOLD: 100% not charging, then 99% charging.
-        (0x28, &[0x23, 0x08, 0x64, 0x00, 0x14], &[0x25, 0x08, 0x63, 0x01, 0x14], 100, "no", 99, "yes"),
+        (
+            0x28,
+            &[0x23, 0x08, 0x64, 0x00, 0x14],
+            &[0x25, 0x08, 0x63, 0x01, 0x14],
+            100,
+            "no",
+            99,
+            "yes",
+        ),
     ];
     for (function, answer, notify, level, charging, later, later_charging) in cases {
         let mut session = fresh();
-        session.step(Input::LinkUp { now: 0, peer: Peer { name: "WH-1000XM5".to_string(), protocol: 2 } });
+        session.step(Input::LinkUp {
+            now: 0,
+            peer: Peer { name: "WH-1000XM5".to_string(), protocol: 2 },
+        });
         let mut seq = 0u8;
         let mut feed = |session: &mut Session, now: u64, payload: &[u8]| {
-            session.step(Input::Bytes { now, bytes: &frame::pack(DataType::DataMdr, seq, payload) });
+            session
+                .step(Input::Bytes { now, bytes: &frame::pack(DataType::DataMdr, seq, payload) });
             seq = 1 - seq;
         };
         feed(&mut session, 10, &[0x07, 0x00, 0x01, function, 0xFF]);
@@ -1487,7 +1558,10 @@ fn an_over_ear_headset_publishes_one_battery_from_either_header_form() {
         assert_eq!(v["battery"]["main"]["level"], level);
         assert_eq!(v["battery"]["main"]["charging"], charging);
         for part in ["left", "right", "case"] {
-            assert_eq!(v["battery"][part]["present"], false, "an over-ear headset grew a {part} battery");
+            assert_eq!(
+                v["battery"][part]["present"], false,
+                "an over-ear headset grew a {part} battery"
+            );
         }
 
         feed(&mut session, 30, notify);
@@ -1538,7 +1612,10 @@ fn connection_playback_and_dsee_availability_reach_the_document() {
     assert_eq!(v["dsee_available"], true);
     assert_eq!(v["connection"]["priority"], "unknown");
     // ITEM 11, table 2: the five replies the corpus holds, read.
-    assert_eq!(v["voice_guidance"], serde_json::json!({"enabled": true, "volume": 0, "language": "english"}));
+    assert_eq!(
+        v["voice_guidance"],
+        serde_json::json!({"enabled": true, "volume": 0, "language": "english"})
+    );
     assert_eq!(v["safe_listening"], serde_json::json!({"level": 255, "cause": "not_playing"}));
     assert_eq!(v["pairing_mode"], false);
     // And a volunteered pairing-mode change on table 2 moves it.
@@ -1551,10 +1628,12 @@ fn connection_playback_and_dsee_availability_reach_the_document() {
     // An over-ear headset advertising the LDAC connection form (0xE3), a
     // playback controller (0xA1) and DSEE (0xE2). Synthetic: no WH capture.
     let mut session = fresh();
-    session.step(Input::LinkUp { now: 0, peer: Peer { name: "WH-1000XM5".to_string(), protocol: 2 } });
+    session
+        .step(Input::LinkUp { now: 0, peer: Peer { name: "WH-1000XM5".to_string(), protocol: 2 } });
     let mut seq = 0u8;
     let mut feed = |session: &mut Session, now: u64, payload: &[u8]| -> Vec<Effect> {
-        let out = session.step(Input::Bytes { now, bytes: &frame::pack(DataType::DataMdr, seq, payload) });
+        let out = session
+            .step(Input::Bytes { now, bytes: &frame::pack(DataType::DataMdr, seq, payload) });
         seq = 1 - seq;
         out
     };
@@ -1582,7 +1661,8 @@ fn connection_playback_and_dsee_availability_reach_the_document() {
     // And the write goes out at the type the headset answered at, logged with
     // what it stands on.
     let out = session.step(Input::Command { now: 70, id: ClientId(9), line: "connection stable" });
-    let sent: Vec<&Note> = notes(&out).into_iter().filter(|n| matches!(n, Note::Sent { .. })).collect();
+    let sent: Vec<&Note> =
+        notes(&out).into_iter().filter(|n| matches!(n, Note::Sent { .. })).collect();
     assert_eq!(sent.len(), 1, "{sent:?}");
     let Note::Sent { command, kind, tier, set } = sent[0] else { unreachable!() };
     assert_eq!((*command, *kind, *tier), (0xE8, 0x02, "header-only"));
@@ -1596,7 +1676,9 @@ fn alerts_are_off_unless_asked_for_and_an_answer_jumps_the_queue() {
     // Off by default: the corpus's headset advertises FIXED_MESSAGE, and a
     // default session never asks for its alerts.
     let enabled = |effects: &[Effect]| {
-        sent(effects).iter().any(|w| frame::unpack(w).is_ok_and(|f| f.payload == [0x94, 0x00, 0x00]))
+        sent(effects)
+            .iter()
+            .any(|w| frame::unpack(w).is_ok_and(|f| f.payload == [0x94, 0x00, 0x00]))
     };
     let mut plain = fresh();
     let out = replay(&mut plain, usize::MAX);
@@ -1611,11 +1693,18 @@ fn alerts_are_off_unless_asked_for_and_an_answer_jumps_the_queue() {
     // (`HeadphonesV2.cpp:88-90`); `Session::pump` queues it after the batch.
     // Every data frame is acknowledged as it goes out and recorded in wire
     // order -- the replay's own run first, whose script ACKs some of them.
-    let mut order: Vec<Vec<u8>> =
-        sent(&out).iter().filter_map(|w| frame::unpack(w).ok()).filter(|f| f.data_type.is_data()).map(|f| f.payload).collect();
+    let mut order: Vec<Vec<u8>> = sent(&out)
+        .iter()
+        .filter_map(|w| frame::unpack(w).ok())
+        .filter(|f| f.data_type.is_data())
+        .map(|f| f.payload)
+        .collect();
     let mut pending = session.step(Input::Tick { now });
     for _ in 0..200 {
-        let Some(f) = sent(&pending).iter().filter_map(|w| frame::unpack(w).ok()).find(|f| f.data_type.is_data())
+        let Some(f) = sent(&pending)
+            .iter()
+            .filter_map(|w| frame::unpack(w).ok())
+            .find(|f| f.data_type.is_data())
         else {
             break;
         };
@@ -1623,14 +1712,18 @@ fn alerts_are_off_unless_asked_for_and_an_answer_jumps_the_queue() {
         now += 1;
         pending = session.step(Input::Bytes { now, bytes: &frame::ack_frame(f.seq) });
     }
-    let at = order.iter().position(|p| p == &[0x94, 0x00, 0x00]).expect("--alerts did not ask the headset for its alerts");
+    let at = order
+        .iter()
+        .position(|p| p == &[0x94, 0x00, 0x00])
+        .expect("--alerts did not ask the headset for its alerts");
     assert_eq!(at, order.len() - 1, "the enable went out before a feature query: {order:02x?}");
     assert!(order.len() > 10, "too few feature queries to show an order: {order:02x?}");
 
     // A question: DISCONNECT_CAUSED_BY_CHANGING_MULTIPOINT, yes or no.
     let mut seq = 0u8;
     let mut feed = |session: &mut Session, now: u64, payload: &[u8]| -> Vec<Effect> {
-        let out = session.step(Input::Bytes { now, bytes: &frame::pack(DataType::DataMdr, seq, payload) });
+        let out = session
+            .step(Input::Bytes { now, bytes: &frame::pack(DataType::DataMdr, seq, payload) });
         seq = 1 - seq;
         out
     };
@@ -1650,20 +1743,33 @@ fn alerts_are_off_unless_asked_for_and_an_answer_jumps_the_queue() {
     // room, and it is the next frame out, ahead of everything queued.
     let mut before = Vec::new();
     for i in 0..80 {
-        before.extend(session.step(Input::Command { now: now + 20, id: ClientId(100 + i), line: "refresh" }));
+        before.extend(session.step(Input::Command {
+            now: now + 20,
+            id: ClientId(100 + i),
+            line: "refresh",
+        }));
     }
     let out = session.step(Input::Command { now: now + 30, id: ClientId(7), line: "alert yes" });
     assert!(
-        !out.iter().any(|e| matches!(e, Effect::Reply { id: ClientId(7), line } if line.starts_with("error"))),
+        !out.iter().any(
+            |e| matches!(e, Effect::Reply { id: ClientId(7), line } if line.starts_with("error"))
+        ),
         "the answer was refused: {out:?}"
     );
     // Logged like every other write, with what it stands on: the header alone.
     assert!(
-        notes(&out).iter().any(|n| matches!(n, Note::Sent { command: 0x98, kind: 0x00, tier: "header-only", .. })),
+        notes(&out).iter().any(|n| matches!(
+            n,
+            Note::Sent { command: 0x98, kind: 0x00, tier: "header-only", .. }
+        )),
         "{out:?}"
     );
     let v: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
-    assert_eq!(v["alert"], serde_json::Value::Null, "the question is still shown after it was answered");
+    assert_eq!(
+        v["alert"],
+        serde_json::Value::Null,
+        "the question is still shown after it was answered"
+    );
 
     // A SECOND ANSWER ON THE SAME LINK is refused: answering cleared the
     // question the encoder reads, not only the one the document shows. On
@@ -1671,7 +1777,9 @@ fn alerts_are_off_unless_asked_for_and_an_answer_jumps_the_queue() {
     // anything and would refuse whether or not the first answer cleared it.
     let again = session.step(Input::Command { now: now + 35, id: ClientId(8), line: "alert yes" });
     assert!(
-        again.iter().any(|e| matches!(e, Effect::Reply { id: ClientId(8), line } if line.contains("not asking"))),
+        again.iter().any(
+            |e| matches!(e, Effect::Reply { id: ClientId(8), line } if line.contains("not asking"))
+        ),
         "a second answer was taken: {again:?}"
     );
     assert!(!notes(&again).iter().any(|n| matches!(n, Note::Sent { .. })), "{again:?}");
@@ -1685,23 +1793,39 @@ fn alerts_are_off_unless_asked_for_and_an_answer_jumps_the_queue() {
     let mut pending: Vec<Effect> = before.into_iter().chain(out).chain(again).collect();
     let mut t = now + 40;
     for _ in 0..200 {
-        let Some(f) = sent(&pending).iter().filter_map(|w| frame::unpack(w).ok()).find(|f| f.data_type.is_data())
+        let Some(f) = sent(&pending)
+            .iter()
+            .filter_map(|w| frame::unpack(w).ok())
+            .find(|f| f.data_type.is_data())
         else {
             break;
         };
         order.push(f.payload.clone());
         pending = session.step(Input::Bytes { now: t, bytes: &frame::ack_frame(f.seq) });
-        if pending.iter().any(|e| matches!(e, Effect::Reply { id: ClientId(7), line } if line == "ok")) {
+        if pending
+            .iter()
+            .any(|e| matches!(e, Effect::Reply { id: ClientId(7), line } if line == "ok"))
+        {
             told = Some(order.len() - 1);
         }
         t += 1;
     }
-    let position = order.iter().position(|p| p.first() == Some(&0x98)).expect("the answer never reached the wire");
+    let position = order
+        .iter()
+        .position(|p| p.first() == Some(&0x98))
+        .expect("the answer never reached the wire");
     assert_eq!(order[position], vec![0x98, 0x00, 0x07, 0x01]);
     assert_eq!(position, 1, "the answer waited behind {} frames: {order:02x?}", position);
-    assert!(order.len() > 2, "nothing was queued behind it, so the test proved nothing: {order:02x?}");
+    assert!(
+        order.len() > 2,
+        "nothing was queued behind it, so the test proved nothing: {order:02x?}"
+    );
     assert_eq!(order.iter().filter(|p| p.first() == Some(&0x98)).count(), 1, "{order:02x?}");
-    assert_eq!(told, Some(position), "the client that answered was not told ok when the answer was acknowledged");
+    assert_eq!(
+        told,
+        Some(position),
+        "the client that answered was not told ok when the answer was acknowledged"
+    );
 
     // The headset then drops the link, as its question said it would: that
     // is a clean close, not an error.
@@ -1746,17 +1870,26 @@ fn a_yes_to_a_disconnecting_alert_excuses_one_drop_and_only_briefly() {
     let window = Limits::default().drop_window;
     let phase = |session: &Session| -> (String, String) {
         let v: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
-        (v["phase"].as_str().unwrap_or_default().to_string(), v["last_error"].as_str().unwrap_or_default().to_string())
+        (
+            v["phase"].as_str().unwrap_or_default().to_string(),
+            v["last_error"].as_str().unwrap_or_default().to_string(),
+        )
     };
     // Asked `message`, answered `line`; returns the moment the answer was
     // acknowledged, or `None` when `ack` says to leave it unacknowledged.
     let asked_and_answered = |message: u8, line: &str, ack: bool| -> (Session, u64) {
         let (mut session, mut now) = quiet_session();
-        session.step(Input::Bytes { now, bytes: &frame::pack(DataType::DataMdr, 0, &[0x99, 0x00, message, 0x01]) });
+        session.step(Input::Bytes {
+            now,
+            bytes: &frame::pack(DataType::DataMdr, 0, &[0x99, 0x00, message, 0x01]),
+        });
         now += 1;
         let out = session.step(Input::Command { now, id: ClientId(1), line });
         now += 1;
-        let answer = sent(&out).into_iter().filter_map(|w| frame::unpack(&w).ok()).find(|f| f.data_type.is_data());
+        let answer = sent(&out)
+            .into_iter()
+            .filter_map(|w| frame::unpack(&w).ok())
+            .find(|f| f.data_type.is_data());
         let answer = answer.expect("the answer went straight out");
         assert_eq!(answer.payload[0], 0x98, "{line}");
         if ack {
@@ -1774,7 +1907,11 @@ fn a_yes_to_a_disconnecting_alert_excuses_one_drop_and_only_briefly() {
     // One millisecond later it is a failure like any other.
     let (mut s, acked) = asked_and_answered(0x07, "alert yes", true);
     s.step(Input::LinkDown { now: acked + window + 1, why: failed });
-    assert_eq!(phase(&s), ("error".to_string(), "the connection to the headset failed".to_string()), "late");
+    assert_eq!(
+        phase(&s),
+        ("error".to_string(), "the connection to the headset failed".to_string()),
+        "late"
+    );
 
     // An hour later -- the reviewer's case: the yes dropped the other phone.
     let (mut s, acked) = asked_and_answered(0x07, "alert yes", true);
@@ -1820,10 +1957,16 @@ fn a_yes_to_a_disconnecting_alert_excuses_one_drop_and_only_briefly() {
     // And a yes still queued behind another frame has not reached the
     // headset, so a drop then is not it keeping its word.
     let (mut s, mut now) = quiet_session();
-    s.step(Input::Bytes { now, bytes: &frame::pack(DataType::DataMdr, 0, &[0x99, 0x00, 0x07, 0x01]) });
+    s.step(Input::Bytes {
+        now,
+        bytes: &frame::pack(DataType::DataMdr, 0, &[0x99, 0x00, 0x07, 0x01]),
+    });
     now += 1;
     let busy = s.step(Input::Command { now, id: ClientId(2), line: "refresh" });
-    assert!(sent(&busy).iter().any(|w| frame::unpack(w).is_ok_and(|f| f.data_type.is_data())), "nothing in flight");
+    assert!(
+        sent(&busy).iter().any(|w| frame::unpack(w).is_ok_and(|f| f.data_type.is_data())),
+        "nothing in flight"
+    );
     s.step(Input::Command { now: now + 1, id: ClientId(1), line: "alert yes" });
     s.step(Input::LinkDown { now: now + 2, why: failed });
     assert_eq!(phase(&s).0, "error", "a yes the headset never heard excused a failure");
@@ -1845,8 +1988,11 @@ fn the_published_range_is_the_one_in_force() {
         now += 1;
         let v: serde_json::Value = serde_json::from_str(&session.document()).expect("json");
         assert_eq!(v["ambient_range"], want, "stated {stated:?}");
-        let (min, max, step) =
-            (want["min"].as_i64().unwrap_or(0), want["max"].as_i64().unwrap_or(0), want["step"].as_i64().unwrap_or(0));
+        let (min, max, step) = (
+            want["min"].as_i64().unwrap_or(0),
+            want["max"].as_i64().unwrap_or(0),
+            want["step"].as_i64().unwrap_or(0),
+        );
         for level in -1..=40i64 {
             let offered = step > 0 && (min..=max).contains(&level) && (level - min) % step == 0;
             let line = format!("ambient-level {level}");

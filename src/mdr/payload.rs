@@ -424,7 +424,8 @@ impl AmbientRange {
     /// this range and `lo..=hi` both do, which `the_published_range_is_the_one_in_force`
     /// holds over every level.
     pub fn within(self, lo: u8, hi: u8) -> Option<AmbientRange> {
-        let (min, max, step) = (u32::from(self.min), u32::from(self.max), u32::from(self.step).max(1));
+        let (min, max, step) =
+            (u32::from(self.min), u32::from(self.max), u32::from(self.step).max(1));
         let (lo, hi) = (u32::from(lo), u32::from(hi));
         // The first level on this range's steps at or above `lo`, and the
         // last at or below both tops.
@@ -437,7 +438,12 @@ impl AmbientRange {
         if first > last {
             return None;
         }
-        Some(AmbientRange { voice: self.voice, min: u8::try_from(first).ok()?, max: u8::try_from(last).ok()?, step: self.step })
+        Some(AmbientRange {
+            voice: self.voice,
+            min: u8::try_from(first).ok()?,
+            max: u8::try_from(last).ok()?,
+            step: self.step,
+        })
     }
 }
 
@@ -1158,7 +1164,9 @@ pub enum Reading {
     /// percentage. Converting is `sony::command::mdr_volume_to_percent`, and it
     /// happens where the state document is written rather than here: this layer
     /// reports what the headset said.
-    Volume { device_level: u8 },
+    Volume {
+        device_level: u8,
+    },
     /// The A2DP codec in use. CAPTURED: fixture 000053 is `13 02 02`,
     /// `CommonRetStatusAudioCodec` at AUDIO_CODEC, `AudioCodec::AAC`.
     Codec(Codec),
@@ -1168,11 +1176,16 @@ pub enum Reading {
     /// `AudioRetStatusCommon`'s `EnableDisable` the way libmdr reads it.
     /// CAPTURED: fixture 000097 is `e3 01 00`, ENABLE. See
     /// [`decode_upscaling_status`].
-    UpscalingStatus { available: Switch },
+    UpscalingStatus {
+        available: Switch,
+    },
     /// The radio-link priority, at the inquired type the headset answered at:
     /// CONNECTION_MODE (0x00) or CONNECTION_MODE_WITH_LDAC_STATUS (0x02). The
     /// type is carried because it chooses the SET. See [`decode_connection`].
-    Connection { kind: u8, prior: PriorMode },
+    Connection {
+        kind: u8,
+        prior: PriorMode,
+    },
     /// Whether the source is playing, and whether the headset will take a
     /// transport command. CAPTURED: fixture 000065 is `a3 01 00 02 00`. See
     /// [`decode_play_status`].
@@ -1194,7 +1207,10 @@ pub enum Reading {
     /// The ambient level's range per ambient sound mode, at the inquired type
     /// the headset answered. HEADER ONLY: no capture holds an
     /// `NCASM_RET_CAPABILITY`. See [`decode_noise_capability`].
-    NoiseCapability { kind: u8, ranges: Vec<AmbientRange> },
+    NoiseCapability {
+        kind: u8,
+        ranges: Vec<AmbientRange>,
+    },
     /// The headset's spoken prompts: on or off, in which language, how loud.
     /// TABLE TWO -- see [`decode_voice_guidance`].
     VoiceGuidance(VoiceGuidanceReport),
@@ -1203,11 +1219,16 @@ pub enum Reading {
     SafeListening(SafeListeningReport),
     /// Whether the headset is discoverable for pairing. TABLE TWO -- see
     /// [`decode_pairing_mode`].
-    PairingMode { on: bool },
+    PairingMode {
+        on: bool,
+    },
     /// The headset asking for a confirmation, at FIXED_MESSAGE: what about,
     /// and what kind of answer it wants. Both bytes raw; see
     /// [`decode_alert`].
-    Alert { message: u8, action: u8 },
+    Alert {
+        message: u8,
+        action: u8,
+    },
     /// Every device this headset is paired with, and which of them it is
     /// talking to. TABLE TWO -- see [`decode_paired_devices`].
     ///
@@ -1234,20 +1255,32 @@ pub enum Reading {
     /// folded together: neither is the whole answer. See
     /// [`crate::sony::state::Capabilities::apply_support_functions`], which is
     /// where the codes become the state document's flags.
-    SupportFunctions { table: Table, functions: Vec<SupportFunction> },
+    SupportFunctions {
+        table: Table,
+        functions: Vec<SupportFunction>,
+    },
     /// Recognised as a message and not decoded.
     ///
     /// Carries what it was, so a daemon can log the gap rather than discard it
     /// silently: `command`, the kind byte, and the payload length are exactly
     /// the dispatch key, which is what somebody adding a decoder needs.
-    Unhandled { command: u8, kind: Option<u8>, len: usize },
+    Unhandled {
+        command: u8,
+        kind: Option<u8>,
+        len: usize,
+    },
     /// The dispatch key is one of the collisions PROVENANCE.md enumerates.
     ///
     /// REFUSED, not guessed. Two structs in the reference claim this key and
     /// they read the same byte as different things; no capture settles which,
     /// and a decoder that picked one would produce a plausible number from the
     /// wrong byte forever.
-    Ambiguous { command: u8, kind: Option<u8>, len: usize, between: [&'static str; 2] },
+    Ambiguous {
+        command: u8,
+        kind: Option<u8>,
+        len: usize,
+        between: [&'static str; 2],
+    },
 }
 
 /// The `(command, kind, len)` keys where the reference is genuinely ambiguous
@@ -1958,7 +1991,8 @@ pub fn alert_message_name(byte: u8) -> Option<&'static str> {
 /// all 256 bytes, so a change to the rule is a change a test sees.
 pub fn alert_disconnects(byte: u8) -> bool {
     alert_message_name(byte).is_some_and(|n| {
-        (n.contains("DISCONNECT") || n.contains("RECONNECTION")) && !n.contains("GATT_DISCONNECTION")
+        (n.contains("DISCONNECT") || n.contains("RECONNECTION"))
+            && !n.contains("GATT_DISCONNECTION")
     })
 }
 
@@ -2696,5 +2730,10 @@ pub fn grounds(data_type: super::DataType, payload: &[u8]) -> Option<Grounds> {
     if CAPTURED.contains(&key) {
         return Some(Grounds::Captured);
     }
-    Some(OTHER_GROUNDS.iter().find(|(k, _, _)| *k == key).map_or(Grounds::HeaderOnly, |(_, g, _)| *g))
+    Some(
+        OTHER_GROUNDS
+            .iter()
+            .find(|(k, _, _)| *k == key)
+            .map_or(Grounds::HeaderOnly, |(_, g, _)| *g),
+    )
 }

@@ -53,10 +53,7 @@ impl Output {
 /// someone's phone, most often -- should degrade to a replacement character
 /// rather than failing the call.
 pub fn output<S: AsRef<OsStr>>(program: S, args: &[&str]) -> io::Result<Output> {
-    let out = Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()?;
+    let out = Command::new(program).args(args).stdin(Stdio::null()).output()?;
     Ok(Output {
         status: out.status.code().unwrap_or(-1),
         stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -513,9 +510,7 @@ pub fn die_with_parent() -> bool {
 
 fn is_executable(path: &std::path::Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
-    path.metadata()
-        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
+    path.metadata().map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
 }
 
 #[cfg(test)]
@@ -639,12 +634,9 @@ mod tests {
         // A killed `bluetoothctl info` that got half a block out must not have
         // that half parsed as state, which is what `|| info=""` meant in the
         // shell this replaced.
-        let e = output_within(
-            "sh",
-            &["-c", "printf partial; sleep 30"],
-            Duration::from_millis(150),
-        )
-        .expect_err("an expired call must not return its partial output");
+        let e =
+            output_within("sh", &["-c", "printf partial; sleep 30"], Duration::from_millis(150))
+                .expect_err("an expired call must not return its partial output");
         assert_eq!(e.kind(), io::ErrorKind::TimedOut);
     }
 
@@ -677,11 +669,7 @@ mod tests {
         // answer TimedOut.
         let e = output_within("definitely-not-a-real-program-qs", &[], Duration::ZERO)
             .expect_err("a spent deadline must not return Ok");
-        assert_eq!(
-            e.kind(),
-            io::ErrorKind::TimedOut,
-            "a spent deadline reached the spawn: {e}"
-        );
+        assert_eq!(e.kind(), io::ErrorKind::TimedOut, "a spent deadline reached the spawn: {e}");
 
         // And nothing ran. `touch` is the cheapest observable side effect a
         // spawned child can have; the file must not exist because there was no
@@ -848,8 +836,7 @@ mod tests {
         // `ED A0 80` is a CESU-8 surrogate: std's decoder emits three
         // replacement characters for it and jq emits one, so qs-wifi-scan needs
         // the bytes rather than either answer. See its `jq_lossy`.
-        let (status, out, _) =
-            bytes_within("printf", &["\\355\\240\\200"], TWENTY).unwrap();
+        let (status, out, _) = bytes_within("printf", &["\\355\\240\\200"], TWENTY).unwrap();
         assert_eq!(status, 0);
         assert_eq!(out, b"\xed\xa0\x80");
     }
@@ -857,13 +844,9 @@ mod tests {
     #[test]
     fn output_within_env_sets_the_childs_environment() {
         // The child sees the variable, which is what pins pactl's locale.
-        let o = output_within_env(
-            "sh",
-            &["-c", "printf '%s' \"$LC_ALL\""],
-            &[("LC_ALL", "C")],
-            TWENTY,
-        )
-        .unwrap();
+        let o =
+            output_within_env("sh", &["-c", "printf '%s' \"$LC_ALL\""], &[("LC_ALL", "C")], TWENTY)
+                .unwrap();
         assert_eq!(o.stdout, "C");
         // And only the child's: a plain run after it does not inherit it, so a
         // helper that pins one call does not change the next.
@@ -876,8 +859,9 @@ mod tests {
 
     #[test]
     fn output_within_env_keeps_the_deadline_and_names_the_program() {
-        let err = output_within_env("sleep", &["30"], &[("LC_ALL", "C")], Duration::from_millis(100))
-            .unwrap_err();
+        let err =
+            output_within_env("sleep", &["30"], &[("LC_ALL", "C")], Duration::from_millis(100))
+                .unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::TimedOut);
         assert!(err.to_string().contains("sleep"), "the expiry names the program: {err}");
     }

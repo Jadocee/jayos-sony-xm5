@@ -94,7 +94,8 @@ impl Home {
         let script = BLUETOOTHCTL.replace("\"$LOG\"", &format!("'{log}'"));
         let stub = path.join("bluetoothctl");
         std::fs::write(&stub, script).expect("a stand-in bluetoothctl");
-        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).expect("executable");
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755))
+            .expect("executable");
         Home { base }
     }
 
@@ -142,7 +143,8 @@ impl Home {
             "#!/bin/sh\nprintf '%s\\n' '{\"devices\":[{\"name\":\"WH-1000XM5\",\"type\":\"headset\"}]}'\n",
         )
         .expect("a fake inventory");
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).expect("executable");
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755))
+            .expect("executable");
         let mut path = vec![self.base.join("path")];
         path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
         Command::new(READER)
@@ -298,7 +300,10 @@ fn a_machine_with_no_bluetoothctl_is_told_so_by_name() {
     assert_eq!(value["connected"], false);
     assert_eq!(value["phase"], "idle", "no bluetoothctl is not a broken daemon");
     let reason = value["last_error"].as_str().expect("a string");
-    assert!(reason.contains("bluetoothctl is not installed"), "the reason does not say what is missing: {reason}");
+    assert!(
+        reason.contains("bluetoothctl is not installed"),
+        "the reason does not say what is missing: {reason}"
+    );
     assert!(home.asked().is_empty(), "the stand-in was not on this PATH, and was asked anyway");
 }
 
@@ -312,7 +317,9 @@ fn the_socket_answers_while_no_headset_is_connected() {
 
     // The verbs the daemon answers itself, with or without a headset.
     for verb in ["panel-open", "panel-close"] {
-        wait_for("the socket to answer", || matches!(ask(&home.socket(), verb).as_deref(), Ok("ok")));
+        wait_for("the socket to answer", || {
+            matches!(ask(&home.socket(), verb).as_deref(), Ok("ok"))
+        });
     }
     // `status` is `ok `, the document, and the one newline the socket ends
     // every reply line with -- exactly what the C++ daemon_main sends.
@@ -411,10 +418,17 @@ fn a_one_shot_run_says_whether_it_asks_for_alerts() {
     let home = Home::new("alerts");
     let with = home.command("once").arg("--alerts").output().expect("it runs");
     assert!(with.status.success(), "{with:?}");
-    assert!(String::from_utf8_lossy(&with.stderr).contains(LINE), "{}", String::from_utf8_lossy(&with.stderr));
+    assert!(
+        String::from_utf8_lossy(&with.stderr).contains(LINE),
+        "{}",
+        String::from_utf8_lossy(&with.stderr)
+    );
     let without = home.command("once").output().expect("it runs");
     assert!(without.status.success(), "{without:?}");
-    assert!(!String::from_utf8_lossy(&without.stderr).contains(LINE), "alerts were asked for without --alerts");
+    assert!(
+        !String::from_utf8_lossy(&without.stderr).contains(LINE),
+        "alerts were asked for without --alerts"
+    );
 }
 
 #[test]
@@ -468,34 +482,47 @@ fn the_reader_tells_a_running_daemon_from_the_document_it_left_behind() {
     wait_for("the document to appear", || home.state_file().exists());
 
     let out = home.reader("devices");
-    let devices: serde_json::Value =
-        serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("devices printed JSON: {out:?}"));
+    let devices: serde_json::Value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|_| panic!("devices printed JSON: {out:?}"));
     assert_eq!(devices["daemonRunning"], true, "{devices}");
     assert_eq!(devices["daemonReporting"], false, "no headset is connected here: {devices}");
     assert_eq!(devices["project"], "jayos-sonyd", "{devices}");
     assert_eq!(devices["devices"][0]["name"], "WH-1000XM5", "{devices}");
-    assert_eq!(devices["devices"][0]["action"], "configure", "a running daemon was offered a start: {devices}");
+    assert_eq!(
+        devices["devices"][0]["action"], "configure",
+        "a running daemon was offered a start: {devices}"
+    );
     let out = home.reader("status");
-    let status: serde_json::Value = serde_json::from_slice(&out.stdout).expect("status printed JSON");
+    let status: serde_json::Value =
+        serde_json::from_slice(&out.stdout).expect("status printed JSON");
     assert_eq!(status["available"], true, "{status}");
 
     // Killed without ceremony, as a crash or a kill -9 would; the document
     // is rewritten as the last thing a connected daemon might have said.
     drop(daemon);
-    std::fs::write(home.state_file(), "{\"schema_version\":1,\"connected\":true,\"phase\":\"ready\"}\n")
-        .expect("a stale document");
+    std::fs::write(
+        home.state_file(),
+        "{\"schema_version\":1,\"connected\":true,\"phase\":\"ready\"}\n",
+    )
+    .expect("a stale document");
 
     let out = home.reader("available");
     assert!(!out.status.success(), "a document with no daemon behind it was called available");
-    let said: serde_json::Value = serde_json::from_slice(&out.stdout).expect("available printed JSON");
+    let said: serde_json::Value =
+        serde_json::from_slice(&out.stdout).expect("available printed JSON");
     assert_eq!(said["available"], false, "{said}");
     let out = home.reader("status");
-    let status: serde_json::Value = serde_json::from_slice(&out.stdout).expect("status printed JSON");
+    let status: serde_json::Value =
+        serde_json::from_slice(&out.stdout).expect("status printed JSON");
     assert_eq!(status["available"], false, "{status}");
     assert_eq!(status["reason"], "stale", "{status}");
     let out = home.reader("devices");
-    let devices: serde_json::Value = serde_json::from_slice(&out.stdout).expect("devices printed JSON");
+    let devices: serde_json::Value =
+        serde_json::from_slice(&out.stdout).expect("devices printed JSON");
     assert_eq!(devices["daemonRunning"], false, "{devices}");
-    assert_eq!(devices["daemonReporting"], false, "a dead daemon's document was called reporting: {devices}");
+    assert_eq!(
+        devices["daemonReporting"], false,
+        "a dead daemon's document was called reporting: {devices}"
+    );
     assert_eq!(devices["devices"][0]["action"], "start", "{devices}");
 }

@@ -49,7 +49,11 @@ fn conversation() -> Vec<(u64, Direction, Vec<u8>)> {
                 ms = *at;
                 out.push((ms, Direction::Rx, wire.clone()));
             }
-            None => out.push((ms, Direction::Tx, frame::pack(DataType::DataMdr, (counter % 2) as u8, &[0x00, 0x00]))),
+            None => out.push((
+                ms,
+                Direction::Tx,
+                frame::pack(DataType::DataMdr, (counter % 2) as u8, &[0x00, 0x00]),
+            )),
         }
     }
     out
@@ -129,11 +133,17 @@ fn btsnoop(datalink: u32, records: &[(u64, Packet)]) -> Vec<u8> {
             (2001, Packet::Acl(Direction::Tx, b)) => (4, b.clone()),
             (2001, Packet::Acl(Direction::Rx, b)) => (5, b.clone()),
             // BlueZ `src/shared/btsnoop.c`: `flags = index << 16 | opcode`.
-            (2001, Packet::AclOn(index, Direction::Tx, b)) => ((u32::from(*index) << 16) | 4, b.clone()),
-            (2001, Packet::AclOn(index, Direction::Rx, b)) => ((u32::from(*index) << 16) | 5, b.clone()),
+            (2001, Packet::AclOn(index, Direction::Tx, b)) => {
+                ((u32::from(*index) << 16) | 4, b.clone())
+            }
+            (2001, Packet::AclOn(index, Direction::Rx, b)) => {
+                ((u32::from(*index) << 16) | 5, b.clone())
+            }
             (_, Packet::AclOn(..)) => panic!("a controller index is the monitor's alone"),
             (2001, Packet::Event(b)) => (3, b.clone()),
-            (1002, Packet::Acl(d, b)) => (u32::from(*d == Direction::Rx), [&[0x02][..], b].concat()),
+            (1002, Packet::Acl(d, b)) => {
+                (u32::from(*d == Direction::Rx), [&[0x02][..], b].concat())
+            }
             (1002, Packet::Event(b)) => (0b11, [&[0x04][..], b].concat()),
             (_, Packet::Acl(d, b)) => (u32::from(*d == Direction::Rx), b.clone()),
             (_, Packet::Event(b)) => (0b11, b.clone()),
@@ -163,21 +173,44 @@ fn trace(datalink: u32, signalling: bool) -> Vec<u8> {
         req.extend(le(4));
         req.extend(le(0x0003));
         req.extend(le(HOST_CID));
-        records.push((start, Packet::Acl(Direction::Tx, acl(Direction::Tx, &l2cap(0x0001, &req), None).remove(0))));
+        records.push((
+            start,
+            Packet::Acl(Direction::Tx, acl(Direction::Tx, &l2cap(0x0001, &req), None).remove(0)),
+        ));
         let mut resp = vec![0x03, 0x01];
         resp.extend(le(8));
         resp.extend(le(HEADSET_CID));
         resp.extend(le(HOST_CID));
         resp.extend(le(0));
         resp.extend(le(0));
-        records.push((start, Packet::Acl(Direction::Rx, acl(Direction::Rx, &l2cap(0x0001, &resp), None).remove(0))));
+        records.push((
+            start,
+            Packet::Acl(Direction::Rx, acl(Direction::Rx, &l2cap(0x0001, &resp), None).remove(0)),
+        ));
     }
     // DLCI 0, the multiplexer: a SABM (not UIH) and a UIH there, both to be
     // ignored -- and another channel carrying bytes that are not MDR.
     let sabm = vec![0x03, 0x3F, 0x01, 0x00];
-    records.push((start, Packet::Acl(Direction::Tx, acl(Direction::Tx, &l2cap(HEADSET_CID, &sabm), None).remove(0))));
-    records.push((start, Packet::Acl(Direction::Tx, acl(Direction::Tx, &l2cap(HEADSET_CID, &uih(0, &[0xE3, 0x05, 0x13, 0x8D], None)), None).remove(0))));
-    records.push((start, Packet::Acl(Direction::Rx, acl(Direction::Rx, &l2cap(HOST_CID, &uih(4 << 1, b"AT+BRSF=0\r", None)), None).remove(0))));
+    records.push((
+        start,
+        Packet::Acl(Direction::Tx, acl(Direction::Tx, &l2cap(HEADSET_CID, &sabm), None).remove(0)),
+    ));
+    records.push((
+        start,
+        Packet::Acl(
+            Direction::Tx,
+            acl(Direction::Tx, &l2cap(HEADSET_CID, &uih(0, &[0xE3, 0x05, 0x13, 0x8D], None)), None)
+                .remove(0),
+        ),
+    ));
+    records.push((
+        start,
+        Packet::Acl(
+            Direction::Rx,
+            acl(Direction::Rx, &l2cap(HOST_CID, &uih(4 << 1, b"AT+BRSF=0\r", None)), None)
+                .remove(0),
+        ),
+    ));
 
     for (i, (ms, direction, wire)) in conversation().into_iter().enumerate() {
         // Every seventh frame crosses two UIH frames; every third UIH carries
@@ -205,7 +238,8 @@ fn a_trace_of_the_corpus_gives_the_corpus_back_byte_for_byte_and_by_name() {
     assert_eq!(corpus.len(), 70, "the whole corpus");
     let fillers = conversation().iter().filter(|f| f.1 == Direction::Tx).count();
     for datalink in [2001u32, 1002, 1001] {
-        let imported = capture::import(&trace(datalink, true), None).unwrap_or_else(|e| panic!("{datalink}: {e}"));
+        let imported = capture::import(&trace(datalink, true), None)
+            .unwrap_or_else(|e| panic!("{datalink}: {e}"));
         assert_eq!(imported.dlci, CHANNEL << 1, "{datalink}: the MDR channel, not the AT one");
         let rx: Vec<&Vec<u8>> =
             imported.frames.iter().filter(|f| f.1 == Direction::Rx).map(|f| &f.2).collect();
@@ -215,7 +249,8 @@ fn a_trace_of_the_corpus_gives_the_corpus_back_byte_for_byte_and_by_name() {
 
         // Written out, the received half is named exactly as the corpus is:
         // the same timestamp, counter, type, sequence and command name.
-        let dir = std::env::temp_dir().join(format!("sony-capture-{datalink}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("sony-capture-{datalink}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let names = capture::write_fixtures(&imported, &dir, &[]).expect("written");
         let rx_names: Vec<&String> = names.iter().filter(|n| n.contains("-rx.")).collect();
@@ -269,13 +304,20 @@ fn response(handle: u16, direction: Direction, dest: u16, source: u16) -> Packet
 /// One MDR payload as a whole frame in one UIH frame on `dlci`, to `cid`.
 fn mdr(handle: u16, direction: Direction, cid: u16, dlci: u8, payload: &[u8]) -> Packet {
     let wire = frame::pack(DataType::DataMdr, 0, payload);
-    Packet::Acl(direction, acl_on(handle, direction, &l2cap(cid, &uih(dlci, &wire, None)), None).remove(0))
+    Packet::Acl(
+        direction,
+        acl_on(handle, direction, &l2cap(cid, &uih(dlci, &wire, None)), None).remove(0),
+    )
 }
 
 /// The payloads of what an import kept, which way each went.
 fn kept(file: &[u8]) -> Vec<(Direction, Vec<u8>)> {
     let imported = capture::import(file, None).unwrap_or_else(|e| panic!("{e}"));
-    imported.frames.iter().map(|(_, d, w)| (*d, frame::unpack(w).map(|f| f.payload).unwrap_or_default())).collect()
+    imported
+        .frames
+        .iter()
+        .map(|(_, d, w)| (*d, frame::unpack(w).map(|f| f.payload).unwrap_or_default()))
+        .collect()
 }
 
 #[test]
@@ -288,7 +330,9 @@ fn a_trace_started_late_across_a_reconnect_keeps_both_links() {
     // of the first link without a word.
     let first = [0xD8u8, 0xD2, 0x00, 0x01];
     let second = [0xD7u8, 0xD2, 0x00, 0x01];
-    for (name, handle, host, headset) in [("new handle", 0x000Cu16, HOST_CID, HEADSET_CID), ("new channels", HANDLE, 0x0044, 0x0045)] {
+    for (name, handle, host, headset) in
+        [("new handle", 0x000Cu16, HOST_CID, HEADSET_CID), ("new channels", HANDLE, 0x0044, 0x0045)]
+    {
         let file = btsnoop(
             2001,
             &[
@@ -301,7 +345,11 @@ fn a_trace_started_late_across_a_reconnect_keeps_both_links() {
         );
         assert_eq!(
             kept(&file),
-            vec![(Direction::Tx, first.to_vec()), (Direction::Rx, RELINK.to_vec()), (Direction::Rx, second.to_vec())],
+            vec![
+                (Direction::Tx, first.to_vec()),
+                (Direction::Rx, RELINK.to_vec()),
+                (Direction::Rx, second.to_vec())
+            ],
             "{name}"
         );
     }
@@ -321,8 +369,22 @@ fn half_a_frame_at_the_end_of_a_link_is_not_spliced_onto_the_next() {
             &[
                 (1, request(HANDLE, Direction::Tx, 0x0003, HOST_CID)),
                 (2, response(HANDLE, Direction::Rx, HEADSET_CID, HOST_CID)),
-                (3, Packet::Acl(Direction::Rx, acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, &whole, None)), None).remove(0))),
-                (4, Packet::Acl(Direction::Rx, acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, half, None)), None).remove(0))),
+                (
+                    3,
+                    Packet::Acl(
+                        Direction::Rx,
+                        acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, &whole, None)), None)
+                            .remove(0),
+                    ),
+                ),
+                (
+                    4,
+                    Packet::Acl(
+                        Direction::Rx,
+                        acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, half, None)), None)
+                            .remove(0),
+                    ),
+                ),
                 (5, request(handle, Direction::Tx, 0x0003, HOST_CID)),
                 (6, response(handle, Direction::Rx, HEADSET_CID, HOST_CID)),
                 (7, mdr(handle, Direction::Rx, HOST_CID, DLCI, RELINK)),
@@ -347,7 +409,14 @@ fn half_a_frame_at_the_end_of_a_link_is_not_spliced_onto_the_next() {
             &[
                 (1, request(HANDLE, Direction::Tx, 0x0003, HOST_CID)),
                 (2, response(HANDLE, Direction::Rx, HEADSET_CID, HOST_CID)),
-                (3, Packet::Acl(Direction::Rx, acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, half, None)), None).remove(0))),
+                (
+                    3,
+                    Packet::Acl(
+                        Direction::Rx,
+                        acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, half, None)), None)
+                            .remove(0),
+                    ),
+                ),
                 (4, Packet::Acl(Direction::Tx, acl(Direction::Tx, &sabm, None).remove(0))),
                 (5, mdr(HANDLE, Direction::Rx, HOST_CID, DLCI, RELINK)),
             ],
@@ -369,10 +438,23 @@ fn a_span_that_does_not_unpack_is_counted_and_leaves_a_gap() {
         (1, response(HANDLE, Direction::Rx, HEADSET_CID, HOST_CID)),
         // Another DLCI first, carrying a span that is frame-shaped and not a
         // frame: junk alone does not make a DLCI the MDR channel.
-        (2, Packet::Acl(Direction::Rx, acl(Direction::Rx, &l2cap(HOST_CID, &uih(4 << 1, &[0x3E, 0x0C, 0x3C], None)), None).remove(0))),
+        (
+            2,
+            Packet::Acl(
+                Direction::Rx,
+                acl(Direction::Rx, &l2cap(HOST_CID, &uih(4 << 1, &[0x3E, 0x0C, 0x3C], None)), None)
+                    .remove(0),
+            ),
+        ),
     ];
     for (ms, wire) in [(10u64, good(&[0x23, 0x00, 0x49, 0x01])), (20, bad), (30, good(RELINK))] {
-        records.push((ms, Packet::Acl(Direction::Rx, acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, &wire, None)), None).remove(0))));
+        records.push((
+            ms,
+            Packet::Acl(
+                Direction::Rx,
+                acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, &wire, None)), None).remove(0),
+            ),
+        ));
     }
     let imported = capture::import(&btsnoop(2001, &records), None).expect("imported");
     assert_eq!(imported.dlci, DLCI, "a DLCI holding only junk was taken for the MDR one");
@@ -394,7 +476,10 @@ fn fragments_are_put_back_together_per_handle_and_direction() {
         acl_on(handle, direction, &pdu, Some(pdu.len() / 2))
     };
     // Sent and received fragments interleaved on ONE handle.
-    let (t, r) = (pieces(HANDLE, Direction::Tx, HEADSET_CID, &tx), pieces(HANDLE, Direction::Rx, HOST_CID, &rx));
+    let (t, r) = (
+        pieces(HANDLE, Direction::Tx, HEADSET_CID, &tx),
+        pieces(HANDLE, Direction::Rx, HOST_CID, &rx),
+    );
     let file = btsnoop(
         2001,
         &[
@@ -406,7 +491,10 @@ fn fragments_are_put_back_together_per_handle_and_direction() {
     );
     assert_eq!(kept(&file).len(), 2, "one direction's start dropped the other's partial");
     // The same direction on TWO handles, interleaved -- two headsets.
-    let (a, b) = (pieces(HANDLE, Direction::Rx, HOST_CID, &rx), pieces(0x000C, Direction::Rx, HOST_CID, &tx));
+    let (a, b) = (
+        pieces(HANDLE, Direction::Rx, HOST_CID, &rx),
+        pieces(0x000C, Direction::Rx, HOST_CID, &tx),
+    );
     let file = btsnoop(
         2001,
         &[
@@ -425,7 +513,13 @@ fn fragments_are_put_back_together_per_handle_and_direction() {
         2001,
         &[
             (1, Packet::Acl(Direction::Rx, a[0].clone())),
-            (2, Packet::Acl(Direction::Rx, acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, &whole, None)), None).remove(0))),
+            (
+                2,
+                Packet::Acl(
+                    Direction::Rx,
+                    acl(Direction::Rx, &l2cap(HOST_CID, &uih(DLCI, &whole, None)), None).remove(0),
+                ),
+            ),
             (3, Packet::Acl(Direction::Rx, a[1].clone())),
         ],
     );
@@ -436,10 +530,20 @@ fn fragments_are_put_back_together_per_handle_and_direction() {
 fn a_second_controller_is_still_read() {
     // `btmon -w` with no `-i` records every controller, and the monitor's
     // flags carry the controller's index above the opcode.
-    let file = btsnoop(2001, &[(1, Packet::AclOn(1, Direction::Rx, match mdr(HANDLE, Direction::Rx, HOST_CID, DLCI, RELINK) {
-        Packet::Acl(_, bytes) => bytes,
-        _ => unreachable!(),
-    }))]);
+    let file = btsnoop(
+        2001,
+        &[(
+            1,
+            Packet::AclOn(
+                1,
+                Direction::Rx,
+                match mdr(HANDLE, Direction::Rx, HOST_CID, DLCI, RELINK) {
+                    Packet::Acl(_, bytes) => bytes,
+                    _ => unreachable!(),
+                },
+            ),
+        )],
+    );
     assert_eq!(kept(&file), vec![(Direction::Rx, RELINK.to_vec())]);
 }
 
@@ -478,7 +582,10 @@ fn only_the_rfcomm_channel_is_read_as_rfcomm() {
             (4, mdr(HANDLE, Direction::Rx, HOST_CID, DLCI, RELINK)),
         ],
     );
-    assert_eq!(kept(&file), vec![(Direction::Tx, vec![0x00, 0x00]), (Direction::Rx, RELINK.to_vec())]);
+    assert_eq!(
+        kept(&file),
+        vec![(Direction::Tx, vec![0x00, 0x00]), (Direction::Rx, RELINK.to_vec())]
+    );
 }
 
 #[test]
@@ -505,23 +612,39 @@ fn the_recorder_starts_each_link_clean_counts_what_is_not_a_frame_and_keeps_its_
     let at = bad.len() - 2;
     bad[at] ^= 0x01;
     recorder.received(1_002, &bad).expect("written");
-    recorder.received(1_003, &frame::pack(DataType::DataMdr, 0, &[0x23, 0x00, 0x48, 0x00])).expect("written");
+    recorder
+        .received(1_003, &frame::pack(DataType::DataMdr, 0, &[0x23, 0x00, 0x48, 0x00]))
+        .expect("written");
     let got = names(&dir);
     assert_eq!(got.len(), 2, "{got:?}");
-    assert!(got[0].contains("-000001-rx.") && got[0].contains("CONNECT_RET_PROTOCOL_INFO"), "{got:?}");
+    assert!(
+        got[0].contains("-000001-rx.") && got[0].contains("CONNECT_RET_PROTOCOL_INFO"),
+        "{got:?}"
+    );
     assert!(got[1].contains("-000003-rx."), "the span that is not a frame left no gap: {got:?}");
     // The wall clock stepping back between frames does not reorder them: the
     // counter is the order, and the time leads the name.
-    recorder.received(9_000, &frame::pack(DataType::DataMdr, 0, &[0x23, 0x00, 0x46, 0x00])).expect("written");
+    recorder
+        .received(9_000, &frame::pack(DataType::DataMdr, 0, &[0x23, 0x00, 0x46, 0x00]))
+        .expect("written");
     recorder.sent(8_500, &frame::pack(DataType::DataMdr, 0, &[0x22, 0x00])).expect("written");
-    recorder.received(8_000, &frame::pack(DataType::DataMdr, 1, &[0x23, 0x00, 0x47, 0x00])).expect("written");
+    recorder
+        .received(8_000, &frame::pack(DataType::DataMdr, 1, &[0x23, 0x00, 0x47, 0x00]))
+        .expect("written");
     let capture = capture::load(&dir).expect("it loads");
     let payloads: Vec<Vec<u8>> = capture.frames.iter().map(|(_, _, p)| p.clone()).collect();
-    assert_eq!(payloads[2..], [vec![0x23, 0x00, 0x46, 0x00], vec![0x22, 0x00], vec![0x23, 0x00, 0x47, 0x00]]);
+    assert_eq!(
+        payloads[2..],
+        [vec![0x23, 0x00, 0x46, 0x00], vec![0x22, 0x00], vec![0x23, 0x00, 0x47, 0x00]]
+    );
     assert_eq!(capture.frames[3].0, Direction::Tx);
     let replayed = sony_xm5::sony::replay::received_frames(&dir).expect("it reads");
     let last = frame::unpack(replayed.last().expect("frames")).map(|f| f.payload).ok();
-    assert_eq!(last, Some(vec![0x23, 0x00, 0x47, 0x00]), "the replay took the frames in name order");
+    assert_eq!(
+        last,
+        Some(vec![0x23, 0x00, 0x47, 0x00]),
+        "the replay took the frames in name order"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -542,15 +665,21 @@ fn a_paired_device_list_is_left_out_only_under_the_names_it_comes_under() {
         unfinished: 0,
     };
     let dir = std::env::temp_dir().join(format!("sony-capture-peri-{}", std::process::id()));
-    for (exclude, want) in [(vec!["PERI_RET_PARAM"], 1usize), (vec!["PERI_RET_PARAM", "PERI_NTFY_PARAM"], 0)] {
+    for (exclude, want) in
+        [(vec!["PERI_RET_PARAM"], 1usize), (vec!["PERI_RET_PARAM", "PERI_NTFY_PARAM"], 0)]
+    {
         let _ = std::fs::remove_dir_all(&dir);
         let exclude: Vec<String> = exclude.into_iter().map(str::to_string).collect();
         let names = capture::write_fixtures(&imported, &dir, &exclude).expect("written");
         assert_eq!(names.len(), want, "{exclude:?}: {names:?}");
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(capture::is_command_name("PERI_NTFY_PARAM") && capture::is_command_name("PERI_RET_PARAM"));
-    assert!(!capture::is_command_name("PERI_RET_PARAMS") && !capture::is_command_name("peri_ret_param"));
+    assert!(
+        capture::is_command_name("PERI_NTFY_PARAM") && capture::is_command_name("PERI_RET_PARAM")
+    );
+    assert!(
+        !capture::is_command_name("PERI_RET_PARAMS") && !capture::is_command_name("peri_ret_param")
+    );
 }
 
 #[test]
@@ -570,11 +699,19 @@ fn an_excluded_command_leaves_a_gap_and_nothing_is_redacted() {
     let imported = capture::import(&trace(2001, true), None).expect("imported");
     let dir = std::env::temp_dir().join(format!("sony-capture-exclude-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let names = capture::write_fixtures(&imported, &dir, &["PERI_RET_PARAM".to_string()]).expect("written");
-    assert!(!names.iter().any(|n| n.contains("PERI_RET_PARAM")), "the paired-device list was written");
+    let names =
+        capture::write_fixtures(&imported, &dir, &["PERI_RET_PARAM".to_string()]).expect("written");
+    assert!(
+        !names.iter().any(|n| n.contains("PERI_RET_PARAM")),
+        "the paired-device list was written"
+    );
     // The counter it would have had is not reused.
-    let paired = corpus().into_iter().find(|f| f.2.contains("PERI_RET_PARAM")).expect("in the corpus");
-    assert!(!names.iter().any(|n| n.contains(&format!("-{:06}-", paired.1))), "the counter was reused");
+    let paired =
+        corpus().into_iter().find(|f| f.2.contains("PERI_RET_PARAM")).expect("in the corpus");
+    assert!(
+        !names.iter().any(|n| n.contains(&format!("-{:06}-", paired.1))),
+        "the counter was reused"
+    );
     assert_eq!(names.len(), imported.frames.len() - 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -622,7 +759,8 @@ fn the_recorder_names_both_directions_on_one_counter() {
     let rx: Vec<&String> = names.iter().filter(|n| n.contains("-rx.")).collect();
     let want: Vec<String> = corpus().into_iter().map(|f| f.2).collect();
     assert_eq!(rx, want.iter().collect::<Vec<_>>(), "named as the corpus is");
-    let mode = std::fs::metadata(&dir).map(|m| std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o777);
+    let mode = std::fs::metadata(&dir)
+        .map(|m| std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o777);
     assert_eq!(mode.ok(), Some(0o700), "a capture names every device the headset knows");
     // And a replay of what it recorded is the replay of the corpus.
     let frames = sony_xm5::sony::replay::received_frames(&dir).expect("it reads");
@@ -672,7 +810,8 @@ fn recorded(model: &str, name: &str, frames: &[F]) -> PathBuf {
     // process, and two cases sharing a name shared a directory.
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("sony-capture-settle-{name}-{n}-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("sony-capture-settle-{name}-{n}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut recorder = capture::Recorder::new(&dir).expect("a recorder");
     let mut named = vec![0x05, 0x01, model.len() as u8];
@@ -754,19 +893,27 @@ fn a_capture_of_the_target_headset_settles_what_it_holds() {
     // read off with two peers connected -- which is not settled and must not
     // read as it.
     for (multipoint_reads, code, state) in [(0x00u8, 0, "settled"), (0x01, 1, "contradicted")] {
-        let dir = recorded("WH-1000XM5", &format!("cli-{multipoint_reads}"), &all(multipoint_reads));
+        let dir =
+            recorded("WH-1000XM5", &format!("cli-{multipoint_reads}"), &all(multipoint_reads));
         let (got, report) = jayos_sony(&["settle", dir.to_str().expect("a path")]);
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(got, code, "{report}");
-        let six = report["items"].as_array().and_then(|items| items.iter().find(|i| i["item"] == 6)).cloned();
+        let six = report["items"]
+            .as_array()
+            .and_then(|items| items.iter().find(|i| i["item"] == 6))
+            .cloned();
         assert_eq!(six.map(|i| i["state"].clone()), Some(serde_json::json!(state)), "{report}");
     }
     // Multipoint read ON (0x00) before the write: the same frames, settled.
     let v = settled_by("all", &all(0x00));
-    let settled: Vec<u8> = v.iter().filter(|(_, v)| matches!(v, Verdict::Settled(_))).map(|(n, _)| *n).collect();
+    let settled: Vec<u8> =
+        v.iter().filter(|(_, v)| matches!(v, Verdict::Settled(_))).map(|(n, _)| *n).collect();
     assert_eq!(settled, vec![1, 2, 3, 4, 5, 6, 10, 11, 14], "{v:?}");
     assert_eq!(item(&v, 4), &Verdict::Settled("e7 02 01 then e8 02 00 then e9 02 00".to_string()));
-    assert_eq!(item(&v, 5), &Verdict::Settled("a3 01 00 01 00 then a4 01 00 01 then a5 01 00 02 00".to_string()));
+    assert_eq!(
+        item(&v, 5),
+        &Verdict::Settled("a3 01 00 01 00 then a4 01 00 01 then a5 01 00 02 00".to_string())
+    );
 }
 
 #[test]
@@ -774,7 +921,8 @@ fn a_connection_write_is_one_at_a_connection_type_that_changes_the_mode() {
     // ITEM 4. A DSEE write is AUDIO_SET_PARAM too, at UPSCALING (0x01): it
     // and its echo settle nothing -- the case `tools/acceptance.sh` makes
     // when `connection` is refused and `dsee on` follows.
-    let dsee = [F::Rx(&[0xE7, 0x01, 0x00][..]), F::Tx(&[0xE8, 0x01, 0x01]), F::Rx(&[0xE9, 0x01, 0x01])];
+    let dsee =
+        [F::Rx(&[0xE7, 0x01, 0x00][..]), F::Tx(&[0xE8, 0x01, 0x01]), F::Rx(&[0xE9, 0x01, 0x01])];
     assert_eq!(item(&settled_by("dsee", &dsee), 4), &Verdict::Open);
     // A DSEE write FIRST does not hide a connection write after it.
     let both = [
@@ -796,16 +944,38 @@ fn a_connection_write_is_one_at_a_connection_type_that_changes_the_mode() {
     ];
     assert!(matches!(item(&settled_by("later-write", &later), 4), Verdict::Settled(_)));
     // The plain form at 0x00 counts as well.
-    let plain = [F::Rx(&[0xE7, 0x00, 0x00][..]), F::Tx(&[0xE8, 0x00, 0x01]), F::Rx(&[0xE7, 0x00, 0x01])];
+    let plain =
+        [F::Rx(&[0xE7, 0x00, 0x00][..]), F::Tx(&[0xE8, 0x00, 0x01]), F::Rx(&[0xE7, 0x00, 0x01])];
     assert!(matches!(item(&settled_by("plain", &plain), 4), Verdict::Settled(_)));
     // Writing the mode already held shows nothing, nor does a write with no
     // reading before it, nor one read back the other way, nor a reply at
     // the other connection type.
     for (name, frames) in [
-        ("noop", vec![F::Rx(&[0xE7, 0x02, 0x01][..]), F::Tx(&[0xE8, 0x02, 0x01]), F::Rx(&[0xE9, 0x02, 0x01])]),
+        (
+            "noop",
+            vec![
+                F::Rx(&[0xE7, 0x02, 0x01][..]),
+                F::Tx(&[0xE8, 0x02, 0x01]),
+                F::Rx(&[0xE9, 0x02, 0x01]),
+            ],
+        ),
         ("unread", vec![F::Tx(&[0xE8, 0x02, 0x00][..]), F::Rx(&[0xE9, 0x02, 0x00])]),
-        ("refused", vec![F::Rx(&[0xE7, 0x02, 0x01][..]), F::Tx(&[0xE8, 0x02, 0x00]), F::Rx(&[0xE9, 0x02, 0x01])]),
-        ("other-type", vec![F::Rx(&[0xE7, 0x02, 0x01][..]), F::Tx(&[0xE8, 0x02, 0x00]), F::Rx(&[0xE9, 0x00, 0x00])]),
+        (
+            "refused",
+            vec![
+                F::Rx(&[0xE7, 0x02, 0x01][..]),
+                F::Tx(&[0xE8, 0x02, 0x00]),
+                F::Rx(&[0xE9, 0x02, 0x01]),
+            ],
+        ),
+        (
+            "other-type",
+            vec![
+                F::Rx(&[0xE7, 0x02, 0x01][..]),
+                F::Tx(&[0xE8, 0x02, 0x00]),
+                F::Rx(&[0xE9, 0x00, 0x00]),
+            ],
+        ),
     ] {
         assert_eq!(item(&settled_by(name, &frames), 4), &Verdict::Open, "{name}");
     }
@@ -816,7 +986,11 @@ fn a_transport_command_counts_only_when_the_status_it_asks_for_follows_on_its_li
     // ITEM 5. PAUSE (0x01) asks for status PAUSE (0x02), PLAY (0x07) for
     // PLAY (0x01): PlaybackControl and PlaybackStatus put the names at
     // different bytes.
-    let play = [F::Rx(&[0xA3, 0x01, 0x00, 0x02, 0x00][..]), F::Tx(&[0xA4, 0x01, 0x00, 0x07]), F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00])];
+    let play = [
+        F::Rx(&[0xA3, 0x01, 0x00, 0x02, 0x00][..]),
+        F::Tx(&[0xA4, 0x01, 0x00, 0x07]),
+        F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00]),
+    ];
     assert!(matches!(item(&settled_by("play", &play), 5), Verdict::Settled(_)));
     // Every transport write is looked at, not the first: a track change
     // first does not hide the pause after it.
@@ -829,7 +1003,14 @@ fn a_transport_command_counts_only_when_the_status_it_asks_for_follows_on_its_li
     assert!(matches!(item(&settled_by("after-track", &after_track), 5), Verdict::Settled(_)));
     for (name, frames) in [
         // The status says the headset did NOT act.
-        ("ignored", vec![F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00][..]), F::Tx(&[0xA4, 0x01, 0x00, 0x01]), F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00])]),
+        (
+            "ignored",
+            vec![
+                F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00][..]),
+                F::Tx(&[0xA4, 0x01, 0x00, 0x01]),
+                F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00]),
+            ],
+        ),
         // The status it asks for, but only on the NEXT link: the reply every
         // link-up asks for, not an answer to the write.
         (
@@ -842,11 +1023,32 @@ fn a_transport_command_counts_only_when_the_status_it_asks_for_follows_on_its_li
             ],
         ),
         // DISABLE in the control field: the headset will not take one.
-        ("disabled", vec![F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00][..]), F::Tx(&[0xA4, 0x01, 0x00, 0x01]), F::Rx(&[0xA3, 0x01, 0x01, 0x02, 0x00])]),
+        (
+            "disabled",
+            vec![
+                F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00][..]),
+                F::Tx(&[0xA4, 0x01, 0x00, 0x01]),
+                F::Rx(&[0xA3, 0x01, 0x01, 0x02, 0x00]),
+            ],
+        ),
         // Already paused: a pause changes nothing anyone can see.
-        ("already", vec![F::Rx(&[0xA3, 0x01, 0x00, 0x02, 0x00][..]), F::Tx(&[0xA4, 0x01, 0x00, 0x01]), F::Rx(&[0xA3, 0x01, 0x00, 0x02, 0x00])]),
+        (
+            "already",
+            vec![
+                F::Rx(&[0xA3, 0x01, 0x00, 0x02, 0x00][..]),
+                F::Tx(&[0xA4, 0x01, 0x00, 0x01]),
+                F::Rx(&[0xA3, 0x01, 0x00, 0x02, 0x00]),
+            ],
+        ),
         // A track change moves no status.
-        ("track", vec![F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00][..]), F::Tx(&[0xA4, 0x01, 0x00, 0x02]), F::Rx(&[0xA3, 0x01, 0x00, 0x02, 0x00])]),
+        (
+            "track",
+            vec![
+                F::Rx(&[0xA3, 0x01, 0x00, 0x01, 0x00][..]),
+                F::Tx(&[0xA4, 0x01, 0x00, 0x02]),
+                F::Rx(&[0xA3, 0x01, 0x00, 0x02, 0x00]),
+            ],
+        ),
         // The status after a SECOND write is that write's, not the first's.
         (
             "second",
@@ -869,7 +1071,11 @@ fn polarity_is_settled_by_two_connected_peers_and_not_by_a_read_back() {
     // byte it carries.
     for value in [0x00u8, 0x01] {
         let echo = [F::Tx(&[0xD8, 0xD2, 0x00, value][..]), F::Rx(&[0xD9, 0xD2, 0x00, value])];
-        assert_eq!(item(&settled_by(&format!("echo-{value}"), &echo), 6), &Verdict::Open, "{value:#04x}");
+        assert_eq!(
+            item(&settled_by(&format!("echo-{value}"), &echo), 6),
+            &Verdict::Open,
+            "{value:#04x}"
+        );
     }
     let multipoint = corpus_payload(39);
     let peers = corpus_payload(77);
@@ -885,12 +1091,30 @@ fn polarity_is_settled_by_two_connected_peers_and_not_by_a_read_back() {
     // Not from another slot, not from another link, and not with one peer.
     let mut one_peer = peers.clone();
     // 000077's second connected entry (`...:4A:9F 02`) set to not connected.
-    let at = one_peer.windows(3).position(|w| w == [0x46, 0x02, 0x5A]).expect("the second peer's status") + 1;
+    let at = one_peer
+        .windows(3)
+        .position(|w| w == [0x46, 0x02, 0x5A])
+        .expect("the second peer's status")
+        + 1;
     one_peer[at] = 0x00;
     for (name, frames) in [
-        ("other-slot", vec![F::Rx(&multipoint[..]), F::Rx(&[0xD7, 0xD1, 0x00, 0x00]), F::Rx2(&peers)]),
-        ("other-link", vec![F::Rx(&multipoint[..]), F::Rx(&[0xD7, 0xD2, 0x00, 0x00]), F::Rx(RELINK), F::Rx2(&peers)]),
-        ("one-peer", vec![F::Rx(&multipoint[..]), F::Rx(&[0xD7, 0xD2, 0x00, 0x00]), F::Rx2(&one_peer)]),
+        (
+            "other-slot",
+            vec![F::Rx(&multipoint[..]), F::Rx(&[0xD7, 0xD1, 0x00, 0x00]), F::Rx2(&peers)],
+        ),
+        (
+            "other-link",
+            vec![
+                F::Rx(&multipoint[..]),
+                F::Rx(&[0xD7, 0xD2, 0x00, 0x00]),
+                F::Rx(RELINK),
+                F::Rx2(&peers),
+            ],
+        ),
+        (
+            "one-peer",
+            vec![F::Rx(&multipoint[..]), F::Rx(&[0xD7, 0xD2, 0x00, 0x00]), F::Rx2(&one_peer)],
+        ),
     ] {
         assert_eq!(item(&settled_by(name, &frames), 6), &Verdict::Open, "{name}");
     }
@@ -904,22 +1128,42 @@ fn a_persisting_write_has_to_change_the_slot_and_be_read_back_after_a_new_link()
         // it would be there whether or not the headset kept the write.
         (
             "noop",
-            vec![F::Rx(&[0xD7, 0xD2, 0x00, 0x01][..]), F::Tx(&[0xD8, 0xD2, 0x00, 0x01]), F::Rx(RELINK), F::Rx(&[0xD7, 0xD2, 0x00, 0x01])],
+            vec![
+                F::Rx(&[0xD7, 0xD2, 0x00, 0x01][..]),
+                F::Tx(&[0xD8, 0xD2, 0x00, 0x01]),
+                F::Rx(RELINK),
+                F::Rx(&[0xD7, 0xD2, 0x00, 0x01]),
+            ],
         ),
         // Read back on ANOTHER slot.
         (
             "other-slot",
-            vec![F::Rx(&[0xD7, 0xD2, 0x00, 0x00][..]), F::Tx(&[0xD8, 0xD2, 0x00, 0x01]), F::Rx(RELINK), F::Rx(&[0xD7, 0xD1, 0x00, 0x01])],
+            vec![
+                F::Rx(&[0xD7, 0xD2, 0x00, 0x00][..]),
+                F::Tx(&[0xD8, 0xD2, 0x00, 0x01]),
+                F::Rx(RELINK),
+                F::Rx(&[0xD7, 0xD1, 0x00, 0x01]),
+            ],
         ),
         // No new link: the alert alone settles nothing.
         (
             "no-relink",
-            vec![F::Rx(&[0xD7, 0xD2, 0x00, 0x00][..]), F::Tx(&[0xD8, 0xD2, 0x00, 0x01]), F::Rx(&[0x99, 0x00, 0x07, 0x01]), F::Rx(&[0xD7, 0xD2, 0x00, 0x01])],
+            vec![
+                F::Rx(&[0xD7, 0xD2, 0x00, 0x00][..]),
+                F::Tx(&[0xD8, 0xD2, 0x00, 0x01]),
+                F::Rx(&[0x99, 0x00, 0x07, 0x01]),
+                F::Rx(&[0xD7, 0xD2, 0x00, 0x01]),
+            ],
         ),
         // Back to what it was after the reconnect.
         (
             "reverted",
-            vec![F::Rx(&[0xD7, 0xD2, 0x00, 0x00][..]), F::Tx(&[0xD8, 0xD2, 0x00, 0x01]), F::Rx(RELINK), F::Rx(&[0xD7, 0xD2, 0x00, 0x00])],
+            vec![
+                F::Rx(&[0xD7, 0xD2, 0x00, 0x00][..]),
+                F::Tx(&[0xD8, 0xD2, 0x00, 0x01]),
+                F::Rx(RELINK),
+                F::Rx(&[0xD7, 0xD2, 0x00, 0x00]),
+            ],
         ),
     ] {
         assert_eq!(item(&settled_by(name, &frames), 14), &Verdict::Open, "{name}");
@@ -941,7 +1185,11 @@ fn an_available_upscaler_says_nothing_about_an_unavailable_one() {
     // ITEM 10 wants DISABLE; the corpus's ENABLE (000097) is not it.
     assert_eq!(item(&settled_by("enable", &[F::Rx(&[0xE3, 0x01, 0x00])]), 10), &Verdict::Open);
     // ITEM 11 wants all four; three are not enough.
-    let three = [F::Rx2(&[0x47, 0x01, 0x00, 0x01][..]), F::Rx2(&[0x47, 0x20, 0x00]), F::Rx2(&[0x5B, 0x03, 0xFF, 0x00])];
+    let three = [
+        F::Rx2(&[0x47, 0x01, 0x00, 0x01][..]),
+        F::Rx2(&[0x47, 0x20, 0x00]),
+        F::Rx2(&[0x5B, 0x03, 0xFF, 0x00]),
+    ];
     assert_eq!(item(&settled_by("three", &three), 11), &Verdict::Open);
     // ITEM 2 wants a range that decodes.
     assert_eq!(item(&settled_by("no-range", &[F::Rx(&[0x61, 0x17, 0x00])]), 2), &Verdict::Open);
@@ -1002,7 +1250,10 @@ fn jayos_sony_decodes_imports_and_settles_from_the_command_line() {
     assert_eq!(summary["channel"], CHANNEL);
     // Every span counted, none of them junk, no link ended mid-frame.
     assert_eq!(summary["frames"], summary["written"]);
-    assert_eq!((summary["not_frames"].as_u64(), summary["unfinished"].as_u64()), (Some(0), Some(0)));
+    assert_eq!(
+        (summary["not_frames"].as_u64(), summary["unfinished"].as_u64()),
+        (Some(0), Some(0))
+    );
     // An --exclude name neither table declares is refused before anything is
     // written: matching nothing, it would have written what it was typed to
     // keep out.
@@ -1019,11 +1270,17 @@ fn jayos_sony_decodes_imports_and_settles_from_the_command_line() {
         assert!(!typo.exists(), "{name}: a refused import wrote fixtures");
     }
     let replayed = |dir: &str| {
-        let out = std::process::Command::new(READER).args(["replay", dir]).output().expect("it runs");
+        let out =
+            std::process::Command::new(READER).args(["replay", dir]).output().expect("it runs");
         String::from_utf8(out.stdout).expect("utf-8")
     };
     assert_eq!(replayed(out.to_str().expect("a path")), replayed(corpus));
-    let (code, _) = jayos_sony(&["import", trace_file.to_str().expect("a path"), "--out=/dev/null/x", "--channel=40"]);
+    let (code, _) = jayos_sony(&[
+        "import",
+        trace_file.to_str().expect("a path"),
+        "--out=/dev/null/x",
+        "--channel=40",
+    ]);
     assert_eq!(code, 1, "a channel past 30 is refused");
     let _ = std::fs::remove_dir_all(&base);
     let _ = std::fs::remove_dir_all(&empty);
@@ -1065,7 +1322,8 @@ fn a_recording_directory_that_cannot_be_made_stops_the_daemon_at_start() {
     let status = status.expect("the daemon ran on with a recording directory it could not make");
     assert_eq!(status.code(), Some(1));
     let mut err = String::new();
-    std::io::Read::read_to_string(child.stderr.as_mut().expect("stderr"), &mut err).expect("it reads");
+    std::io::Read::read_to_string(child.stderr.as_mut().expect("stderr"), &mut err)
+        .expect("it reads");
     assert!(err.contains("cannot record into /dev/null/capture"), "{err}");
     let _ = std::fs::remove_dir_all(&base);
 }

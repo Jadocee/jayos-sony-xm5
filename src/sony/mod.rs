@@ -53,7 +53,8 @@ pub const DAEMON_VERSION: &str = concat!("qs-", env!("CARGO_PKG_VERSION"));
 /// installed yet -- so there is no `jayos-sony` to ask -- and it does so from a
 /// copy of this list. `contract/sony-prefixes.txt` is generated from it and a
 /// jayos suite holds the page's copy to that file.
-pub const SONY_PREFIXES: [&str; 7] = ["wh-", "wf-", "wi-", "linkbuds", "mdr-", "ult wear", "inzone"];
+pub const SONY_PREFIXES: [&str; 7] =
+    ["wh-", "wf-", "wi-", "linkbuds", "mdr-", "ult wear", "inzone"];
 
 /// `$HOME`, or `/` when the environment has none -- which happens under a
 /// systemd unit with an empty environment, and is worth not panicking over.
@@ -250,10 +251,8 @@ pub fn atomic_write_bytes(path: &std::path::Path, data: &[u8]) -> std::io::Resul
     let dir_fd = dir.as_raw_fd();
 
     // SAFETY: getpid cannot fail and has no preconditions.
-    let stem = std::path::Path::new(file_name)
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or(file_name);
+    let stem =
+        std::path::Path::new(file_name).file_stem().and_then(|s| s.to_str()).unwrap_or(file_name);
     let tmp_name = format!("{stem}.tmp.{}", unsafe { libc::getpid() });
     let c_tmp = c_name(&tmp_name)?;
     let c_final = c_name(file_name)?;

@@ -86,7 +86,14 @@ fn an_address_is_written_one_way_and_sent_the_other() {
     assert_eq!(Mac::parse("aa:bb:cc:dd:ee:ff").expect("lowercase"), mac);
 
     // And the shapes that are not addresses.
-    for bad in ["", "AA:BB:CC:DD:EE", "AA:BB:CC:DD:EE:FF:00", "AA-BB-CC-DD-EE-FF", "AA:BB:CC:DD:EE:GG", "A:B:C:D:E:F"] {
+    for bad in [
+        "",
+        "AA:BB:CC:DD:EE",
+        "AA:BB:CC:DD:EE:FF:00",
+        "AA-BB-CC-DD-EE-FF",
+        "AA:BB:CC:DD:EE:GG",
+        "A:B:C:D:E:F",
+    ] {
         assert!(Mac::parse(bad).is_none(), "{bad:?} was accepted as an address");
     }
 }
@@ -113,7 +120,11 @@ fn the_socket_addresses_are_laid_out_the_way_the_kernel_reads_them() {
     let l2 = link::l2cap_sockaddr(mac, 0x0001);
     assert_eq!(l2.len(), 14, "sockaddr_l2 is 13 bytes of fields padded to 14");
     assert_eq!(u16::from_ne_bytes([l2[0], l2[1]]), 31, "AF_BLUETOOTH, in host order");
-    assert_eq!(u16::from_le_bytes([l2[2], l2[3]]), 1, "the PSM is little-endian, unlike the family");
+    assert_eq!(
+        u16::from_le_bytes([l2[2], l2[3]]),
+        1,
+        "the PSM is little-endian, unlike the family"
+    );
     assert_eq!(&l2[4..10], &[0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA]);
     assert_eq!(u16::from_le_bytes([l2[10], l2[11]]), 0, "no CID when connecting by PSM");
     assert_eq!(l2[12], 0, "BDADDR_BREDR: classic Bluetooth, which is what MDR runs over");
@@ -214,7 +225,9 @@ fn the_channel_comes_back_from_a_device_that_answers_in_one_go() {
     let device = std::thread::spawn(move || {
         let (transaction, continuation) = take_request(&theirs);
         assert!(continuation.is_empty(), "the first request carried a continuation");
-        theirs.write_all(&respond(transaction, &protocol_descriptor_list(9), &[])).expect("answered");
+        theirs
+            .write_all(&respond(transaction, &protocol_descriptor_list(9), &[]))
+            .expect("answered");
     });
 
     let found = link::ask_for_channel(&ours, link::MDR_SERVICE_V1).expect("the query succeeds");
@@ -331,7 +344,9 @@ fn the_request_that_goes_out_is_the_one_the_service_was_asked_for() {
         let n = theirs.read(&mut buf).expect("the request arrives");
         let request = buf[..n].to_vec();
         let (transaction, _) = (u16::from_be_bytes([buf[1], buf[2]]), ());
-        theirs.write_all(&respond(transaction, &protocol_descriptor_list(3), &[])).expect("answered");
+        theirs
+            .write_all(&respond(transaction, &protocol_descriptor_list(3), &[]))
+            .expect("answered");
         request
     });
 
@@ -456,7 +471,8 @@ Device AA:BB:CC:DD:EE:FF (public)
     // Both advertised, in either textual order: V2 is listed first, because
     // it is dialled first -- Gadgetbridge's getUuidToConnect and the C++
     // daemon's candidate list both prefer it.
-    let both = format!("{xm4}\tUUID: Vendor specific           (956c7b26-d49a-4ba8-b03f-b17d393cb6e2)\n");
+    let both =
+        format!("{xm4}\tUUID: Vendor specific           (956c7b26-d49a-4ba8-b03f-b17d393cb6e2)\n");
     let want = vec![
         link::Mdr { service: link::MDR_SERVICE_V2, generation: 2 },
         link::Mdr { service: link::MDR_SERVICE_V1, generation: 1 },
@@ -464,7 +480,11 @@ Device AA:BB:CC:DD:EE:FF (public)
     assert_eq!(link::mdr_services(&both), want);
     let reversed = "\tUUID: Vendor specific (956c7b26-d49a-4ba8-b03f-b17d393cb6e2)\n\
 \tUUID: Vendor specific (96cc203e-5068-46ad-b32d-e316f5e069ba)\n";
-    assert_eq!(link::mdr_services(reversed), want, "the order is the dialling order, not the listing's");
+    assert_eq!(
+        link::mdr_services(reversed),
+        want,
+        "the order is the dialling order, not the listing's"
+    );
 
     // Neither: not a headset.
     let keychron = "\
@@ -482,19 +502,24 @@ fn the_search_pattern_carries_the_service_that_was_asked_for() {
     // for -- `0x1C` then sixteen bytes -- so a constant with one byte wrong,
     // or a query wired to the other service, is caught on the wire.
     let v2: [u8; 16] = [
-        0x95, 0x6C, 0x7B, 0x26, 0xD4, 0x9A, 0x4B, 0xA8, 0xB0, 0x3F, 0xB1, 0x7D, 0x39, 0x3C, 0xB6, 0xE2,
+        0x95, 0x6C, 0x7B, 0x26, 0xD4, 0x9A, 0x4B, 0xA8, 0xB0, 0x3F, 0xB1, 0x7D, 0x39, 0x3C, 0xB6,
+        0xE2,
     ];
     let v1: [u8; 16] = [
-        0x96, 0xCC, 0x20, 0x3E, 0x50, 0x68, 0x46, 0xAD, 0xB3, 0x2D, 0xE3, 0x16, 0xF5, 0xE0, 0x69, 0xBA,
+        0x96, 0xCC, 0x20, 0x3E, 0x50, 0x68, 0x46, 0xAD, 0xB3, 0x2D, 0xE3, 0x16, 0xF5, 0xE0, 0x69,
+        0xBA,
     ];
-    for (service, bytes, other) in [(link::MDR_SERVICE_V2, v2, v1), (link::MDR_SERVICE_V1, v1, v2)] {
+    for (service, bytes, other) in [(link::MDR_SERVICE_V2, v2, v1), (link::MDR_SERVICE_V1, v1, v2)]
+    {
         let (ours, theirs) = link::pair().expect("a socket pair");
         let device = std::thread::spawn(move || {
             let mut buf = vec![0u8; 1024];
             let n = theirs.read(&mut buf).expect("the request arrives");
             let request = buf[..n].to_vec();
             let transaction = u16::from_be_bytes([buf[1], buf[2]]);
-            theirs.write_all(&respond(transaction, &protocol_descriptor_list(9), &[])).expect("answered");
+            theirs
+                .write_all(&respond(transaction, &protocol_descriptor_list(9), &[]))
+                .expect("answered");
             request
         });
         assert_eq!(link::ask_for_channel(&ours, service).expect("succeeds"), Some(9));
@@ -557,10 +582,7 @@ fn a_busy_link_explains_that_something_else_holds_the_session() {
     let said = err.to_string();
     assert!(said.contains("one control session"), "explains the cause: {said}");
     assert!(said.contains("paired"), "names where to look: {said}");
-    assert!(
-        said.contains("busy") || said.contains("Busy"),
-        "and keeps the errno: {said}"
-    );
+    assert!(said.contains("busy") || said.contains("Busy"), "and keeps the errno: {said}");
 }
 
 #[test]
@@ -674,7 +696,13 @@ fn an_address_goes_to_the_kernel_the_way_bluez_puts_it_there() {
     // The address reversal against BlueZ's own two functions, both ways and
     // over addresses that are not palindromes or near it, including the
     // all-zero BDADDR_ANY and the all-ones BDADDR_ALL.
-    for text in ["AA:BB:CC:DD:EE:FF", "01:02:03:04:05:06", "00:00:00:00:00:00", "FF:FF:FF:FF:FF:FF", "E8:9C:25:5D:B8:19"] {
+    for text in [
+        "AA:BB:CC:DD:EE:FF",
+        "01:02:03:04:05:06",
+        "00:00:00:00:00:00",
+        "FF:FF:FF:FF:FF:FF",
+        "E8:9C:25:5D:B8:19",
+    ] {
         let mac = Mac::parse(text).expect("it parses");
         let ours: [u8; 6] = link::rfcomm_sockaddr(mac, 1)[2..8].try_into().expect("six bytes");
         assert_eq!(Some(ours), str2ba(text), "{text}: our bdaddr is not BlueZ's");

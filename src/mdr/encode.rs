@@ -206,7 +206,13 @@ pub struct Outgoing {
 }
 
 impl Outgoing {
-    fn new(data_type: DataType, evidence: Evidence, command: u8, kind: u8, body: &[u8]) -> Outgoing {
+    fn new(
+        data_type: DataType,
+        evidence: Evidence,
+        command: u8,
+        kind: u8,
+        body: &[u8],
+    ) -> Outgoing {
         let mut payload = Vec::with_capacity(2 + body.len());
         payload.push(command);
         payload.push(kind);
@@ -466,10 +472,18 @@ impl Facts {
         let reading = payload::decode(data_type, payload);
         let command = payload.first().copied().unwrap_or(0);
         match reading {
-            Reading::SupportFunctions { table: Table::One, functions } => self.table_one = functions,
-            Reading::SupportFunctions { table: Table::Two, functions } => self.table_two = functions,
-            Reading::Noise(report) => self.noise = Some(Observed { kind, len: payload.len(), value: Some(report) }),
-            Reading::NoiseCapability { kind, ranges } => self.noise_capability = Some((kind, ranges)),
+            Reading::SupportFunctions { table: Table::One, functions } => {
+                self.table_one = functions
+            }
+            Reading::SupportFunctions { table: Table::Two, functions } => {
+                self.table_two = functions
+            }
+            Reading::Noise(report) => {
+                self.noise = Some(Observed { kind, len: payload.len(), value: Some(report) })
+            }
+            Reading::NoiseCapability { kind, ranges } => {
+                self.noise_capability = Some((kind, ranges))
+            }
             Reading::Dsee(report) => {
                 // The capability reply and the param reply are different
                 // messages at the same inquired type, and each fills half.
@@ -492,7 +506,8 @@ impl Facts {
                     },
                     None => report,
                 };
-                self.speak_to_chat = Some(Observed { kind, len: payload.len(), value: Some(merged) });
+                self.speak_to_chat =
+                    Some(Observed { kind, len: payload.len(), value: Some(merged) });
             }
             Reading::Equalizer(report) => {
                 self.equalizer = Some(Observed { kind, len: payload.len(), value: Some(report) })
@@ -596,7 +611,9 @@ pub fn encode(facts: &Facts, verb: &Verb) -> Result<Outgoing, Refusal> {
     match verb {
         // These four are the daemon talking to itself. They are not refusals
         // in the sense of a gap -- there is simply no wire message.
-        Verb::Status => Err(Refusal::NoEncoder { verb: "status", why: "it reads the state document" }),
+        Verb::Status => {
+            Err(Refusal::NoEncoder { verb: "status", why: "it reads the state document" })
+        }
         Verb::PanelOpen => {
             Err(Refusal::NoEncoder { verb: "panel-open", why: "it is a shell-side request" })
         }
@@ -698,7 +715,8 @@ impl NcAsmEdit<'_> {
 /// daemon's 1..=20 in steps of one, whose maximum of 20 is also libmdr's and
 /// Gadgetbridge's -- both of which accept 0 as well. A compatibility choice,
 /// not a fact; see [`AmbientRange`].
-pub const COMPAT_AMBIENT_RANGE: AmbientRange = AmbientRange { voice: false, min: 1, max: 20, step: 1 };
+pub const COMPAT_AMBIENT_RANGE: AmbientRange =
+    AmbientRange { voice: false, min: 1, max: 20, step: 1 };
 
 /// One NC/ASM write, built in the layout the headset itself last answered in.
 ///
@@ -758,7 +776,9 @@ fn encode_ncasm(facts: &Facts, edit: NcAsmEdit) -> Result<Outgoing, Refusal> {
             set: "NcAsmSetParam at MODE_NC_ASM_AUTO_NC_MODE_SWITCH_AND_ASM_SEAMLESS",
             source: "Gadgetbridge SonyProtocolImplV2.setAmbientSoundControl, WH-1000XM5",
         },
-        _ => return Err(Refusal::UnknownVariant { verb, family: "NC/ASM", observed: observed.kind }),
+        _ => {
+            return Err(Refusal::UnknownVariant { verb, family: "NC/ASM", observed: observed.kind })
+        }
     };
     let Some(now) = observed.value else {
         return Err(Refusal::NotRead { verb, needs: "a NCASM_RET_PARAM this port could read" });
@@ -774,7 +794,10 @@ fn encode_ncasm(facts: &Facts, edit: NcAsmEdit) -> Result<Outgoing, Refusal> {
     let (Some(mut asm_mode), Some(focus_on_voice), Some(mut level)) =
         (now.mode_byte, now.focus_on_voice, now.ambient_level)
     else {
-        return Err(Refusal::NotRead { verb, needs: "a NC/ASM reply carrying a mode, a voice and a level" });
+        return Err(Refusal::NotRead {
+            verb,
+            needs: "a NC/ASM reply carrying a mode, a voice and a level",
+        });
     };
     let mut voice = u8::from(focus_on_voice);
 
@@ -826,7 +849,10 @@ fn encode_ncasm(facts: &Facts, edit: NcAsmEdit) -> Result<Outgoing, Refusal> {
     if observed.kind == 0x19 {
         // The two noise-adaptation fields, echoed: no verb moves them.
         let (Some(adaptive), Some(sensitivity)) = (now.adaptive, now.adaptive_sensitivity) else {
-            return Err(Refusal::NotRead { verb, needs: "a noise-adaptation reply carrying both its fields" });
+            return Err(Refusal::NotRead {
+                verb,
+                needs: "a noise-adaptation reply carrying both its fields",
+            });
         };
         body.extend_from_slice(&[u8::from(adaptive), sensitivity]);
     }
@@ -852,10 +878,17 @@ fn encode_speak_to_chat(facts: &Facts, on: bool) -> Result<Outgoing, Refusal> {
         return Err(Refusal::NotAdvertised { verb, feature: "Speak-to-Chat" });
     }
     let Some(observed) = facts.speak_to_chat.as_ref() else {
-        return Err(Refusal::NotRead { verb, needs: "SYSTEM_GET_PARAM at SMART_TALKING_MODE_TYPE2" });
+        return Err(Refusal::NotRead {
+            verb,
+            needs: "SYSTEM_GET_PARAM at SMART_TALKING_MODE_TYPE2",
+        });
     };
     if observed.kind != 0x0C {
-        return Err(Refusal::UnknownVariant { verb, family: "Speak-to-Chat", observed: observed.kind });
+        return Err(Refusal::UnknownVariant {
+            verb,
+            family: "Speak-to-Chat",
+            observed: observed.kind,
+        });
     }
     let Some(now) = observed.value else {
         return Err(Refusal::NotRead { verb, needs: "a SYSTEM_RET_PARAM this port could read" });
@@ -940,7 +973,10 @@ fn encode_eq_preset(facts: &Facts, name: &str) -> Result<Outgoing, Refusal> {
         return Err(Refusal::NotRead { verb, needs: "an EQEBB_RET_PARAM this port could read" });
     };
     let Ok(count) = u8::try_from(now.steps.len()) else {
-        return Err(Refusal::NoEncoder { verb, why: "the observed band array is longer than a byte" });
+        return Err(Refusal::NoEncoder {
+            verb,
+            why: "the observed band array is longer than a byte",
+        });
     };
     let mut body = Vec::with_capacity(2 + now.steps.len());
     body.push(preset);
@@ -1168,7 +1204,10 @@ fn encode_eq_steps(facts: &Facts, verb: &'static str, edit: EqEdit) -> Result<Ou
     *slot = byte;
 
     let Ok(count) = u8::try_from(steps.len()) else {
-        return Err(Refusal::NoEncoder { verb, why: "the observed band array is longer than a byte" });
+        return Err(Refusal::NoEncoder {
+            verb,
+            why: "the observed band array is longer than a byte",
+        });
     };
     // THE PRESET IS ECHOED, not dropped. The message names both, and sending
     // a different preset alongside a band change would be two edits where one
@@ -1260,7 +1299,10 @@ fn encode_playback(facts: &Facts, word: &str) -> Result<Outgoing, Refusal> {
         other => return Err(Refusal::NoEncoder { verb, why: leaked(other) }),
     };
     if !facts.advertises_one(&[0xA1, 0xA2, 0xA3, 0xA4]) {
-        return Err(Refusal::NotAdvertised { verb, feature: "a playback controller (t1 0xA1..0xA4)" });
+        return Err(Refusal::NotAdvertised {
+            verb,
+            feature: "a playback controller (t1 0xA1..0xA4)",
+        });
     }
     if let Some(report) = facts.play_status.as_ref().and_then(|o| o.value) {
         if report.control == Switch::Off {
@@ -1342,7 +1384,8 @@ fn encode_connection(facts: &Facts, word: &str) -> Result<Outgoing, Refusal> {
     // Inside the header's range only for CONNECTION_QUALITY_PRIOR; see above.
     let against = |set: &'static str| Evidence::AgainstHeader {
         set,
-        why: "settingValue's CODEGEN EnumRange admits CONNECTION_QUALITY_PRIOR alone, and libmdr's \
+        why:
+            "settingValue's CODEGEN EnumRange admits CONNECTION_QUALITY_PRIOR alone, and libmdr's \
               generated validation enforces it; SOUND_QUALITY_PRIOR is sent on PriorMode's name",
     };
     let in_range = prior == PriorMode::ConnectionQuality;
@@ -1352,7 +1395,8 @@ fn encode_connection(facts: &Facts, word: &str) -> Result<Outgoing, Refusal> {
             if in_range {
                 Evidence::HeaderOnly {
                     set: "AudioSetParamConnectionWithLdacStatus",
-                    unverified: "no frame either way; RET, SET and NTFY pin the type and value and agree \
+                    unverified:
+                        "no frame either way; RET, SET and NTFY pin the type and value and agree \
                                  field for field",
                 }
             } else {
@@ -1367,7 +1411,8 @@ fn encode_connection(facts: &Facts, word: &str) -> Result<Outgoing, Refusal> {
             if in_range {
                 Evidence::ThirdParty {
                     set: "AudioSetParamConnection",
-                    source: "mos9527/SonyHeadphonesClient PR #64: e8 00 <mode>, reported on a WF-LC900",
+                    source:
+                        "mos9527/SonyHeadphonesClient PR #64: e8 00 <mode>, reported on a WF-LC900",
                 }
             } else {
                 against("AudioSetParamConnection")
@@ -1389,7 +1434,10 @@ fn encode_connection(facts: &Facts, word: &str) -> Result<Outgoing, Refusal> {
             field: "value2",
             struct_name: "AudioSetParamConnectionModeClassicAudioLeAudio",
         }),
-        None => Err(Refusal::NotAdvertised { verb, feature: "a connection mode (t1 0xE1, 0xE3 or 0xE7)" }),
+        None => Err(Refusal::NotAdvertised {
+            verb,
+            feature: "a connection mode (t1 0xE1, 0xE3 or 0xE7)",
+        }),
     }
 }
 
@@ -1454,7 +1502,9 @@ pub fn handshake() -> Vec<Outgoing> {
 pub fn feature_gets(facts: &Facts) -> Vec<Outgoing> {
     let mut out = Vec::new();
     // POWER_GET_STATUS at the battery type each advertised function implies.
-    for (function, kind) in [(0x20u8, 0x00u8), (0x28, 0x08), (0x21, 0x01), (0x29, 0x09), (0x22, 0x02), (0x2A, 0x0A)] {
+    for (function, kind) in
+        [(0x20u8, 0x00u8), (0x28, 0x08), (0x21, 0x01), (0x29, 0x09), (0x22, 0x02), (0x2A, 0x0A)]
+    {
         if facts.advertises_one(&[function]) {
             out.push(get(DataType::DataMdr, 0x22, kind, "PowerGetStatus"));
         }
@@ -1570,7 +1620,8 @@ pub fn feature_gets(facts: &Facts) -> Vec<Outgoing> {
 ///              which is HEADER ONLY as a gate.
 fn table_two_gets(facts: &Facts) -> Vec<Outgoing> {
     let mut out = Vec::new();
-    let two = |command: u8, kind: u8, cite: &'static str| get(DataType::DataMdrNo2, command, kind, cite);
+    let two =
+        |command: u8, kind: u8, cite: &'static str| get(DataType::DataMdrNo2, command, kind, cite);
     let peri = if facts.advertises_two(&[0x32, 0x33]) {
         Some(0x02)
     } else if facts.advertises_two(&[0x30]) {
@@ -1589,7 +1640,9 @@ fn table_two_gets(facts: &Facts) -> Vec<Outgoing> {
     {
         out.push(two(0x5A, kind, "SafeListeningGetExtendedParam"));
     }
-    for (function, kind) in [(0x40u8, 0x00u8), (0x41, 0x01), (0x42, 0x01), (0x44, 0x02), (0x45, 0x03)] {
+    for (function, kind) in
+        [(0x40u8, 0x00u8), (0x41, 0x01), (0x42, 0x01), (0x44, 0x02), (0x45, 0x03)]
+    {
         if facts.advertises_two(&[function]) && !out.iter().any(|q| q.payload == [0x46, kind]) {
             out.push(two(0x46, kind, "VoiceGuidanceGetParam"));
         }
@@ -1634,7 +1687,10 @@ fn ncasm_type(facts: &Facts) -> Option<u8> {
 fn gs_get_capability(slot: u8) -> Outgoing {
     Outgoing::new(
         DataType::DataMdr,
-        Evidence::HeaderOnly { set: "GsGetCapability", unverified: "nothing -- a GET carries no value" },
+        Evidence::HeaderOnly {
+            set: "GsGetCapability",
+            unverified: "nothing -- a GET carries no value",
+        },
         0xD0,
         slot,
         &[DISPLAY_LANGUAGE_ENGLISH],

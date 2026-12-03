@@ -292,7 +292,12 @@ pub fn pair() -> io::Result<(Channel, Channel)> {
         return Err(io::Error::last_os_error());
     }
     // SAFETY: both descriptors are fresh, open, and owned by nothing else.
-    unsafe { Ok((Channel::from_fd(OwnedFd::from_raw_fd(fds[0])), Channel::from_fd(OwnedFd::from_raw_fd(fds[1])))) }
+    unsafe {
+        Ok((
+            Channel::from_fd(OwnedFd::from_raw_fd(fds[0])),
+            Channel::from_fd(OwnedFd::from_raw_fd(fds[1])),
+        ))
+    }
 }
 
 /// Connect an RFCOMM socket to `channel` on `mac`.
@@ -363,8 +368,7 @@ fn connect_within(
     };
 
     if pending {
-        let mut poller =
-            libc::pollfd { fd, events: libc::POLLOUT, revents: 0 };
+        let mut poller = libc::pollfd { fd, events: libc::POLLOUT, revents: 0 };
         // Milliseconds, and saturating: a limit longer than i32 milliseconds
         // is a caller mistake, and rounding it to "forever" would be the one
         // outcome this function exists to prevent.
@@ -511,9 +515,14 @@ pub fn ask_for_channel(link: &Channel, service: Uuid) -> Result<Option<u8>, SdpE
     let mut attributes: Vec<u8> = Vec::new();
 
     for _ in 0..MAX_CONTINUATIONS {
-        let request =
-            sdp::search_request(transaction, service, sdp::ATTR_PROTOCOL_DESCRIPTOR_LIST, &continuation);
-        link.write_all(&request).map_err(|_| SdpError::Unexpected("a link that stopped taking bytes"))?;
+        let request = sdp::search_request(
+            transaction,
+            service,
+            sdp::ATTR_PROTOCOL_DESCRIPTOR_LIST,
+            &continuation,
+        );
+        link.write_all(&request)
+            .map_err(|_| SdpError::Unexpected("a link that stopped taking bytes"))?;
 
         // One read per response. SDP is a request/response protocol over a
         // sequential-packet-ish L2CAP channel, and a response is one PDU.
@@ -618,7 +627,9 @@ fn uuid_on_line(line: &str) -> Option<Uuid> {
 /// `8-4-4-4-12` hex, as every Bluetooth tool prints it.
 fn parse_uuid128(text: &str) -> Option<Uuid> {
     let groups: Vec<&str> = text.trim().split('-').collect();
-    if groups.len() != 5 || [8, 4, 4, 4, 12] != groups.iter().map(|g| g.len()).collect::<Vec<_>>()[..] {
+    if groups.len() != 5
+        || [8, 4, 4, 4, 12] != groups.iter().map(|g| g.len()).collect::<Vec<_>>()[..]
+    {
         return None;
     }
     let flat: String = groups.concat();
