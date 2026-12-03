@@ -7,8 +7,7 @@ checkout recipe's `pkgver` (`tests/shell/test-release.sh` holds all three to
 each other). The first is `1.0.0`, the crate's version since it moved out of
 JayOS.
 
-JayOS builds a release and nothing else, by the owner's call on 2026-11-12:
-"Add releases to jayos-bluetooth and jayos-sony-xm5". Its recipe,
+JayOS builds a release and nothing else, since 2026-11-12. Its recipe,
 `pkgbuilds/jayos-sony-xm5/PKGBUILD` there, pins one by tag and by commit, and
 its suites hold the Headphones page, `sony-daemon.sh` and the doctor to the
 same release's `contract/` and `scripts/sony-daemon-process.sh`, which it
@@ -17,10 +16,10 @@ built whatever `main` held at the moment of the build, so two machines that
 built a day apart could hold two packages under one version, and JayOS's copy
 of the contract could name a commit `main` had moved past.
 
-The scripts are jayos-audio's (Jadocee/jayos-denoise, its `tools/release.sh`,
+The scripts are jayos-audio's (Jadocee/jayos-audio, its `tools/release.sh`,
 `tools/lib/release.sh` and `tools/publish-release.sh`), copied on 2026-11-12
-with the package's name, so the owner signs this repository's releases,
-jayos-audio's and JayOS's own with one key and one habit. What this copy adds
+with the package's name, so one key and one habit sign this repository's
+releases, jayos-audio's and JayOS's own. What this copy adds
 is the crate's version: a tag over a `Cargo.toml` that still names the
 release before would install a daemon reporting another version than the one
 JayOS pinned.
@@ -66,7 +65,7 @@ vendors its `contract/` and `sony-daemon-process` into
 change to JayOS, made and committed there, and its suites say whether the
 release still fits.
 
-## The owner's steps
+## The steps taken by hand
 
 Once, before the first release:
 

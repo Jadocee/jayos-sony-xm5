@@ -83,7 +83,7 @@
 //!                       Theme.qml watches that file. Two shell callers only.
 //!   qs-keymapp-layers   --stdin reads the envelope on stdin instead of opening
 //!                       Keymapp's database. moonlander.sh only.
-//!   qs-osk-controller   --probe and --devices are the diagnostics docs/OSK.md and
+//!   qs-osk-controller   --probe and --devices are the diagnostics docs/features/OSK.md and
 //!                       doctor tell people to run; ControllerService.qml
 //!                       starts it bare, as a daemon.
 //!   qs-wallpaper-search ddg_search.sh is the only caller, and its unknown-verb

@@ -48,14 +48,14 @@ _helpers=(jayos-sony jayos-sonyd)
 # The checkout. Resolved, so a symlinked packaging/ directory still finds it.
 _tree() { realpath "$startdir/../.."; }
 
-# mold links the build and the tests, by JayOS's owner's call of 2026-11-13,
-# "use https://github.com/rui314/mold for building rust" -- .cargo/config.toml
-# says how the flag works. Appended to RUSTFLAGS, and not left to that file:
-# makepkg.conf sets RUSTFLAGS, which cargo takes in place of every config's
-# flags, and cargo here runs from $srcdir, where it would not find the file
-# anyway. Appended once, whether makepkg runs build() and check() in one shell
-# or two, so the two builds do not differ by a repeated flag. JayOS's
-# pkgbuilds/jayos-sony-xm5 does the same, in the same words.
+# mold (https://github.com/rui314/mold) links the build and the tests, as it
+# links JayOS's own Rust -- .cargo/config.toml says how the flag works.
+# Appended to RUSTFLAGS, and not left to that file: makepkg.conf sets
+# RUSTFLAGS, which cargo takes in place of every config's flags, and cargo
+# here runs from $srcdir, where it would not find the file anyway. Appended
+# once, whether makepkg runs build() and check() in one shell or two, so the
+# two builds do not differ by a repeated flag. JayOS's pkgbuilds/jayos-sony-xm5
+# does the same, with the same function.
 _link_with_mold() {
     [[ " ${RUSTFLAGS:-} " == *" -C link-arg=-fuse-ld=mold "* ]] \
         || export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C link-arg=-fuse-ld=mold"

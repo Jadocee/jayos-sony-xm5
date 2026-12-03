@@ -147,9 +147,9 @@ const REDIAL_LONGEST: Duration = Duration::from_secs(60);
 /// on a 2.4 GHz desk, and a headset that is streaming is exactly the one a
 /// dial reaches. So a headset this daemon cannot hold a link to is asked
 /// once every five minutes at most, rather than once a minute for ever.
-/// READ EVIDENCE: the owner reported a WH-1000XM5's audio laggy and cutting
-/// out on 2026-11-12, and nothing in this repository has measured what a
-/// dial costs a stream; the backoff is the cheap side of that bet.
+/// READ EVIDENCE: a WH-1000XM5's audio has lagged and cut out, and nothing
+/// in this repository has measured what a dial costs a stream; the backoff
+/// is the cheap side of that bet.
 const REDIAL_ON_AIR_LONGEST: Duration = Duration::from_secs(300);
 
 /// How long a link must last before its end counts as the end of a session

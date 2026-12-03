@@ -27,7 +27,7 @@ which kind of evidence stands behind it.
 | `packaging/arch/PKGBUILD` | Builds and installs this checkout. |
 | `docs/` | `PROTOCOL.md`, the map; `EVIDENCE.md`, what each claim stands on; `OUTSTANDING.md`, what a WH-1000XM5 capture would still settle; `CAPTURE.md`, how to make one; `RELEASES.md`, how a release is made. |
 | `tools/acceptance.sh` | That capture session, scripted. `--dry-run` says every step and runs none. |
-| `tools/release.sh`, `tools/publish-release.sh` | A release: the owner's signed tag, and what `.github/workflows/release.yml` checks and publishes. |
+| `tools/release.sh`, `tools/publish-release.sh` | A release: the signed tag, and what `.github/workflows/release.yml` checks and publishes. |
 
 ## Installing
 
@@ -37,8 +37,8 @@ On Arch, from a checkout:
 
 That installs `jayos-sonyd` and `jayos-sony` to `/usr/bin` and the process script to
 `/usr/lib/jayos-sony-xm5/sony-daemon-process`. The two were `qs-sonyd` and
-`qs-sony`, the names they had in JayOS, until the owner's call of 2026-11-13
-renamed them before the first release; nothing reads the old names. JayOS carries a recipe of its
+`qs-sony`, the names they had in JayOS, until they were renamed on 2026-11-13,
+before the first release; nothing reads the old names. JayOS carries a recipe of its
 own that fetches this repository, and offers it from its Headphones and
 Devices pages when a Sony headset is connected and this is not installed.
 
@@ -64,8 +64,8 @@ inherited the build's `PATH` and dialled whatever was connected;
 
 ## Linking
 
-The Rust is linked with [mold](https://github.com/rui314/mold), by JayOS's
-owner's call of 2026-11-13. `packaging/arch/PKGBUILD`'s `build()` and
+The Rust is linked with [mold](https://github.com/rui314/mold), as JayOS's
+own is, since 2026-11-13. `packaging/arch/PKGBUILD`'s `build()` and
 `check()` append `-C link-arg=-fuse-ld=mold` to `RUSTFLAGS`, after makepkg's
 own and once, and `makedepends` names `mold`. `RUSTFLAGS` and not a cargo
 config, because makepkg sets `RUSTFLAGS`, which cargo takes in place of every
@@ -81,12 +81,11 @@ found nothing to fix. Not run: Arch's makepkg.conf and Arch's mold 3.0.0.
 
 ## Releases
 
-A release is a signed tag, `vMAJOR.MINOR.PATCH`, on `main`, made by the
-owner with `tools/release.sh`; JayOS builds the release its recipe pins, not
-`main`. `docs/RELEASES.md` has how one is made, what is refused, and the
-owner's steps before the first. None exists yet; `.github/allowed_signers`
-holds the owner's key since 2026-11-16, so the first can be made once `main`
-has it.
+A release is a signed tag, `vMAJOR.MINOR.PATCH`, on `main`, made with
+`tools/release.sh` in a checkout that holds the release key; JayOS builds the
+release its recipe pins, not `main`. `docs/RELEASES.md` has how one is made,
+what is refused, and the steps taken by hand before the first. `v1.0.0` is the
+first, and the release JayOS's recipe pins.
 
 ## Licence
 

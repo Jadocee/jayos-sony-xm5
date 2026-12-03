@@ -17,8 +17,8 @@
 //!
 //! BY CONSTRUCTION, NOT BY LUCK. This file used to say "there is no Bluetooth
 //! adapter here", and it was true of every machine the suite had run on until
-//! the owner's: on 2026-11-06 jayos's recipe ran `cargo test` in makepkg's
-//! check() on a machine with a WH-1000XM5 connected. The daemons were started
+//! jayos's recipe ran `cargo test` in makepkg's check() on a machine with a
+//! WH-1000XM5 connected. The daemons were started
 //! with the build's own `PATH`, asked the machine's `bluetoothctl`, found the
 //! headset, and dialled it -- seven daemons at once, each taking its turn at
 //! the headset's one control session, and every one that got it sending real
