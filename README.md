@@ -72,8 +72,10 @@ own and once, and `makedepends` names `mold`. `RUSTFLAGS` and not a cargo
 config, because makepkg sets `RUSTFLAGS`, which cargo takes in place of every
 config's flags. `.cargo/config.toml` gives cargo run in this tree the same
 flag, and `tools/check.sh` links with Rust's own LLD where mold is not
-installed, and lists that as not exercised. `tests/shell/test-packaging.sh`
-holds each of these.
+installed, and lists that as not exercised, which refuses a release, so the
+release workflow installs mold before the check.
+`tests/shell/test-packaging.sh` holds each of these but the last, which
+`tests/shell/test-release.sh` holds.
 
 Run on 2026-11-13 under rustc 1.97.0 and mold 2.30.0: build() in 34 s and
 check() in 21 s, run as makepkg runs them, `jayos-sony` and `jayos-sonyd` both

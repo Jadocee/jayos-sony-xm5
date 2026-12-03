@@ -134,7 +134,7 @@ reported `contradicted`, not settled.
 
 ## Run, and only read
 
-Run here: `cargo test` (299 pass, 1 ignored), the shell suites in
+Run here: `cargo test` (306 pass, 1 ignored), the shell suites in
 `tests/shell/`, `tools/check.sh`, and `tools/acceptance.sh --dry-run`.
 
 Read only: every frame this package sends to a headset, the RFCOMM and L2CAP
