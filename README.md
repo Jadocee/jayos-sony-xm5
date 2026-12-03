@@ -88,7 +88,8 @@ A release is a signed tag, `vMAJOR.MINOR.PATCH`, on `main`, made with
 `tools/release.sh` in a checkout that holds the release key; JayOS builds the
 release its recipe pins, not `main`. `docs/RELEASES.md` has how one is made,
 what is refused, and the steps taken by hand before the first. `v1.0.0` is the
-first, and the release JayOS's recipe pins.
+first, and its run on GitHub refused to publish it for want of mold, so `1.0.1`
+follows it with the step that installs mold (`docs/RELEASES.md`).
 
 ## Licence
 
