@@ -18,12 +18,8 @@ use sony_xm5::sony::state::{self, Battery, State};
 
 /// The reference's mock state, field for field.
 fn mock_state() -> State {
-    let mut s = State {
-        revision: 1,
-        phase: "ready".to_string(),
-        connected: true,
-        ..State::default()
-    };
+    let mut s =
+        State { revision: 1, phase: "ready".to_string(), connected: true, ..State::default() };
     s.device = state::Device {
         name: "Vyom's WH-1000XM5".to_string(),
         model: "WH-1000XM5".to_string(),
@@ -213,10 +209,8 @@ fn the_generation_of_the_service_that_answered_reaches_the_document() {
     // dialler hands it, so a dialler that still wrote 0 for a found headset
     // is caught here through the same path.
     let mut session = Session::new("qs-test".to_string(), Limits::default());
-    session.step(Input::LinkUp {
-        now: 0,
-        peer: Peer { name: "WH-1000XM5".to_string(), protocol: 2 },
-    });
+    session
+        .step(Input::LinkUp { now: 0, peer: Peer { name: "WH-1000XM5".to_string(), protocol: 2 } });
     let v: serde_json::Value = serde_json::from_str(&session.document()).expect("valid JSON");
     assert_eq!(v["device"]["protocol"], 2);
     assert!(session.document().contains(r#""protocol":2,"#), "the byte shape the reference uses");
@@ -263,7 +257,10 @@ fn every_verb_parses_at_its_exact_arity() {
     assert_eq!(command::parse_line("focus-on-voice on"), Ok(Command::FocusOnVoice(true)));
     assert_eq!(command::parse_line("speak-to-chat off"), Ok(Command::SpeakToChat(false)));
     assert_eq!(command::parse_line("dsee on"), Ok(Command::Dsee(true)));
-    assert_eq!(command::parse_line("eq-preset bright"), Ok(Command::EqualizerPreset("bright".into())));
+    assert_eq!(
+        command::parse_line("eq-preset bright"),
+        Ok(Command::EqualizerPreset("bright".into()))
+    );
     // THE TWO VERBS THE C++ DAEMON DOES NOT HAVE. Extending the language is
     // allowed and narrowing it is not: the contract is that a client written
     // against the reference gets the same answer here, and a verb it never
@@ -284,7 +281,10 @@ fn every_verb_parses_at_its_exact_arity() {
         command::parse_line("general touch_panel on"),
         Ok(Command::GeneralSetting { key: "touch_panel".into(), on: true })
     );
-    assert_eq!(command::parse_line("connection stable"), Ok(Command::ConnectionPriority("stable".into())));
+    assert_eq!(
+        command::parse_line("connection stable"),
+        Ok(Command::ConnectionPriority("stable".into()))
+    );
     assert_eq!(command::parse_line("volume 0"), Ok(Command::Volume(0)));
     assert_eq!(command::parse_line("playback previous"), Ok(Command::Playback("previous".into())));
 

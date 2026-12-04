@@ -13,8 +13,10 @@
 //! Whole files rather than the functions the binaries call: `output_within` is
 //! one public function over six private ones, and the tests that pin its
 //! deadline and reaping behaviour exercise all of them. A trimmed copy would
-//! have kept the code and lost the evidence. The two edits are the import in
-//! `cli` and one doc link in `emit`, both from `crate::` to `super::`.
+//! have kept the code and lost the evidence. The edits are the import in
+//! `cli` and one doc link in `emit`, both from `crate::` to `super::`, and the
+//! two jayos documents the comments cite, named where jayos keeps them now:
+//! docs/features/OSK.md and docs/reference/DEPENDENCIES.md.
 //!
 //! A fix to one copy is a fix to one copy. If `qs-core` changes one of these,
 //! the change has to be carried here by hand, and the jayos commit above is

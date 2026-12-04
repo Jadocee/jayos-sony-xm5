@@ -178,8 +178,8 @@ fn a_citation_that_quotes_bytes_quotes_that_fixtures_bytes() {
         for (n, line) in lines.iter().enumerate() {
             let cited = counters(line);
             let Some(counter) = cited.first() else { continue };
-            let fixture =
-                fixture_payload(counter).unwrap_or_else(|| panic!("{relative}:{} cites the missing {counter}", n + 1));
+            let fixture = fixture_payload(counter)
+                .unwrap_or_else(|| panic!("{relative}:{} cites the missing {counter}", n + 1));
             // WHERE THE BYTES ARE, relative to the citation. Three shapes
             // occur in this project's prose and all three must be reached
             // without reaching past them:

@@ -41,7 +41,11 @@ fn quick() -> Limits {
 }
 
 /// Start a server on its own thread and hand back the socket path and a stop.
-fn start<D: serve::Dispatch>(bound: Bound, dispatch: D, limits: Limits) -> (PathBuf, impl FnOnce()) {
+fn start<D: serve::Dispatch>(
+    bound: Bound,
+    dispatch: D,
+    limits: Limits,
+) -> (PathBuf, impl FnOnce()) {
     let path = bound.path().to_path_buf();
     let stopper = bound.stopper();
     let joined = std::thread::spawn(move || bound.serve(Arc::new(dispatch), limits));
@@ -88,9 +92,8 @@ fn the_socket_is_private_and_so_is_the_directory_holding_it() {
     let bound = serve::bind(&socket).expect("it binds");
     let (path, stop) = start(bound, |_: ClientId, _: &str| "ok".to_string(), quick());
 
-    let mode = |p: &std::path::Path| {
-        std::fs::metadata(p).expect("it exists").permissions().mode() & 0o777
-    };
+    let mode =
+        |p: &std::path::Path| std::fs::metadata(p).expect("it exists").permissions().mode() & 0o777;
     assert_eq!(mode(&path), 0o600, "the socket is reachable by another user");
     assert_eq!(mode(&dir), 0o700, "the directory holding it is not private");
     stop();
@@ -146,8 +149,11 @@ fn something_at_the_socket_path_that_is_not_a_socket_is_not_deleted() {
     // Reported by delarosa1312/omarchy-sony-xm5 (MIT), docs/hardening.md,
     // against their own daemon; the same hole was here.
     for (what, plant) in [
-        ("a regular file", &(|p: &std::path::Path| std::fs::write(p, "not ours\n").expect("planted"))
-            as &dyn Fn(&std::path::Path)),
+        (
+            "a regular file",
+            &(|p: &std::path::Path| std::fs::write(p, "not ours\n").expect("planted"))
+                as &dyn Fn(&std::path::Path),
+        ),
         ("a symlink", &|p: &std::path::Path| {
             std::os::unix::fs::symlink("/dev/null", p).expect("planted");
         }),
@@ -407,7 +413,9 @@ fn a_directory_swapped_after_the_bind_is_neither_unlinked_nor_woken_by_mistake()
     let socket = run.join("daemon.sock");
     let bound = serve::bind(&socket).expect("it binds");
     let stopper = bound.stopper();
-    let server = std::thread::spawn(move || bound.serve(Arc::new(|_: ClientId, _: &str| "ok".to_string()), quick()));
+    let server = std::thread::spawn(move || {
+        bound.serve(Arc::new(|_: ClientId, _: &str| "ok".to_string()), quick())
+    });
 
     // The swap: the real directory moves away, and a decoy with a socket of
     // its own takes the name.

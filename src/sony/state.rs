@@ -913,7 +913,11 @@ pub fn serialize(state: &State, daemon_version: &str) -> String {
         json_or_null(sl.level.map(|v| v.to_string())),
         json_or_null(sl.cause.as_deref().map(|c| format!("\"{}\"", json_escape(c)))),
     );
-    let _ = write!(out, ",\"pairing_mode\":{}", json_or_null(state.pairing_mode.map(|b| bool_json(b).to_string())));
+    let _ = write!(
+        out,
+        ",\"pairing_mode\":{}",
+        json_or_null(state.pairing_mode.map(|b| bool_json(b).to_string()))
+    );
     let _ = write!(
         out,
         ",\"alert\":{}",

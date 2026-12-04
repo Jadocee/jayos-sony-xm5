@@ -155,7 +155,10 @@ fn the_declared_length_is_the_unescaped_payload_length() {
         }
     }
     assert!(with_escape >= 1, "no fixture exercises escaping; the escape path is untested");
-    assert!(over_255 >= 1, "no fixture exceeds 255 payload bytes; the length field is untested above one byte");
+    assert!(
+        over_255 >= 1,
+        "no fixture exceeds 255 payload bytes; the length field is untested above one byte"
+    );
 }
 
 #[test]
@@ -193,11 +196,8 @@ fn the_two_acks_this_port_sends_are_in_the_corpus() {
     // An ACK carries no payload, so there are exactly two of them, and the
     // headset sent both.
     let files = corpus();
-    let acks: Vec<&Vec<u8>> = files
-        .iter()
-        .filter(|(n, _)| n.contains(".type-ACK-01."))
-        .map(|(_, b)| b)
-        .collect();
+    let acks: Vec<&Vec<u8>> =
+        files.iter().filter(|(n, _)| n.contains(".type-ACK-01.")).map(|(_, b)| b).collect();
     assert!(!acks.is_empty(), "no ACK fixtures");
 
     let seq0 = vec![0x3E, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x3C];
@@ -315,7 +315,9 @@ fn a_single_flipped_bit_is_caught() {
             match frame::unpack(&mutant) {
                 Err(_) => caught += 1,
                 Ok(f) if f != original => differed += 1,
-                Ok(_) => panic!("{name}: flipping bit {bit} of byte {i} still decoded to the same frame"),
+                Ok(_) => {
+                    panic!("{name}: flipping bit {bit} of byte {i} still decoded to the same frame")
+                }
             }
         }
     }

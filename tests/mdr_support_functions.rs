@@ -84,32 +84,73 @@ fn both_tables_decode_to_the_lists_the_device_actually_sent() {
     let (table_one, one) = &lists[0];
     assert_eq!(*table_one, Table::One);
     let expected_one: Vec<(u8, u8)> = vec![
-        (0x10, 0xFF), (0x12, 0xFF), (0x13, 0xFF), (0x14, 0xFF), (0x15, 0xFF), (0x16, 0xFF),
-        (0x17, 0xFF), (0x23, 0xFF), (0x25, 0x36), (0x11, 0xFF), (0x27, 0xFF), (0x29, 0xFF),
-        (0x2A, 0xFF), (0x92, 0xFF), (0x50, 0x11), (0x6B, 0x08), (0x70, 0x01), (0x90, 0xFF),
-        (0xA1, 0x12), (0xC1, 0xFF), (0xC2, 0xFF), (0xE2, 0x1B), (0xF1, 0x38), (0xFC, 0x0D),
-        (0x93, 0xFF), (0xF6, 0x33), (0xF9, 0x41), (0xD1, 0x3B), (0x94, 0xFF), (0x40, 0x2E),
-        (0x42, 0x3A), (0x44, 0xFF), (0xFF, 0x2D), (0x19, 0xFF), (0xF3, 0x26), (0xE7, 0x1A),
-        (0xD2, 0x20), (0xFD, 0x2B), (0xB6, 0x1D), (0xB0, 0x42), (0xB2, 0x43), (0xB8, 0x1F),
-        (0xB7, 0x15), (0x34, 0x3F), (0xF4, 0x23), (0xF5, 0x24),
+        (0x10, 0xFF),
+        (0x12, 0xFF),
+        (0x13, 0xFF),
+        (0x14, 0xFF),
+        (0x15, 0xFF),
+        (0x16, 0xFF),
+        (0x17, 0xFF),
+        (0x23, 0xFF),
+        (0x25, 0x36),
+        (0x11, 0xFF),
+        (0x27, 0xFF),
+        (0x29, 0xFF),
+        (0x2A, 0xFF),
+        (0x92, 0xFF),
+        (0x50, 0x11),
+        (0x6B, 0x08),
+        (0x70, 0x01),
+        (0x90, 0xFF),
+        (0xA1, 0x12),
+        (0xC1, 0xFF),
+        (0xC2, 0xFF),
+        (0xE2, 0x1B),
+        (0xF1, 0x38),
+        (0xFC, 0x0D),
+        (0x93, 0xFF),
+        (0xF6, 0x33),
+        (0xF9, 0x41),
+        (0xD1, 0x3B),
+        (0x94, 0xFF),
+        (0x40, 0x2E),
+        (0x42, 0x3A),
+        (0x44, 0xFF),
+        (0xFF, 0x2D),
+        (0x19, 0xFF),
+        (0xF3, 0x26),
+        (0xE7, 0x1A),
+        (0xD2, 0x20),
+        (0xFD, 0x2B),
+        (0xB6, 0x1D),
+        (0xB0, 0x42),
+        (0xB2, 0x43),
+        (0xB8, 0x1F),
+        (0xB7, 0x15),
+        (0x34, 0x3F),
+        (0xF4, 0x23),
+        (0xF5, 0x24),
     ];
     assert_eq!(one.len(), 46, "the count byte said 0x2e");
-    assert_eq!(
-        one.iter().map(|f| (f.code, f.priority)).collect::<Vec<_>>(),
-        expected_one
-    );
+    assert_eq!(one.iter().map(|f| (f.code, f.priority)).collect::<Vec<_>>(), expected_one);
 
     let (table_two, two) = &lists[1];
     assert_eq!(*table_two, Table::Two);
     let expected_two: Vec<(u8, u8)> = vec![
-        (0x42, 0x3D), (0x53, 0xFF), (0x54, 0xFF), (0xF1, 0xFF), (0x60, 0xFF), (0x61, 0xFF),
-        (0xF2, 0xFF), (0x63, 0xFF), (0xF8, 0x30), (0x32, 0x04), (0x31, 0xFF),
+        (0x42, 0x3D),
+        (0x53, 0xFF),
+        (0x54, 0xFF),
+        (0xF1, 0xFF),
+        (0x60, 0xFF),
+        (0x61, 0xFF),
+        (0xF2, 0xFF),
+        (0x63, 0xFF),
+        (0xF8, 0x30),
+        (0x32, 0x04),
+        (0x31, 0xFF),
     ];
     assert_eq!(two.len(), 11, "the count byte said 0x0b");
-    assert_eq!(
-        two.iter().map(|f| (f.code, f.priority)).collect::<Vec<_>>(),
-        expected_two
-    );
+    assert_eq!(two.iter().map(|f| (f.code, f.priority)).collect::<Vec<_>>(), expected_two);
 }
 
 #[test]
@@ -209,13 +250,9 @@ fn the_wrong_table_produces_a_confident_wrong_answer() {
     // And five it does not have, invented -- each from a byte that is a
     // perfectly valid t1::FunctionType. 0x53 reads as PRESET_EQ_AND_ULT_MODE,
     // 0xF1 as auto-pause, 0x61/0x63 as noise cancelling, 0xF2 as Speak-to-Chat.
-    for invented in [
-        "equalizer",
-        "auto_pause",
-        "noise_cancelling",
-        "ambient_sound",
-        "speak_to_chat",
-    ] {
+    for invented in
+        ["equalizer", "auto_pause", "noise_cancelling", "ambient_sound", "speak_to_chat"]
+    {
         assert!(flag(&wrong, invented), "{invented} would be invented");
     }
 }
@@ -315,7 +352,9 @@ fn the_advertised_functions_predict_the_rest_of_the_corpus() {
         .copied()
         .filter(|(_, command, _)| !NOT_A_FEATURE.contains(command))
         .filter(|(d, c, k)| !FAMILIES.iter().any(|(fd, fc, fk, _)| (fd, fc, fk) == (d, c, k)))
-        .filter(|(d, c, k)| !ADVERTISED_WITHOUT_A_FLAG.iter().any(|(fd, fc, fk, _)| (fd, fc, fk) == (d, c, k)))
+        .filter(|(d, c, k)| {
+            !ADVERTISED_WITHOUT_A_FLAG.iter().any(|(fd, fc, fk, _)| (fd, fc, fk) == (d, c, k))
+        })
         .collect();
     assert!(unexplained.is_empty(), "messages no advertised function explains: {unexplained:02x?}");
 
@@ -483,9 +522,5 @@ fn a_neighbouring_function_does_not_earn_a_flag_it_only_sounds_like() {
     // feature. 0x47 begins PAIRING_DEVICE_MANAGEMENT_ and means the opposite
     // of having it.
     let lea = [0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F];
-    assert_eq!(
-        only(Table::One, &lea),
-        Capabilities::default(),
-        "a limitation is not a capability"
-    );
+    assert_eq!(only(Table::One, &lea), Capabilities::default(), "a limitation is not a capability");
 }

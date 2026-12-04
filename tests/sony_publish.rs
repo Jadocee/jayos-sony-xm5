@@ -19,7 +19,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 fn work(name: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!("jayos-sony-publish-{name}-{}", std::process::id()));
+    let base =
+        std::env::temp_dir().join(format!("jayos-sony-publish-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     fs::create_dir_all(&base).expect("a working directory");
     base
@@ -143,7 +144,8 @@ fn a_symlinked_directory_is_refused_rather_than_chmodded() {
     fs::set_permissions(&target, fs::Permissions::from_mode(0o755)).expect("wide open");
     std::os::unix::fs::symlink(&target, &link).expect("the link");
 
-    let err = sony_xm5::sony::ensure_private_dir(&link).expect_err("a symlinked directory was accepted");
+    let err =
+        sony_xm5::sony::ensure_private_dir(&link).expect_err("a symlinked directory was accepted");
     assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied, "{err}");
     assert!(err.to_string().contains("symbolic link"), "{err}");
     assert_eq!(mode_of(&target), 0o755, "the symlink's target was chmodded through the link");

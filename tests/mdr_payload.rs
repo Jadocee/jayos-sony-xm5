@@ -377,10 +377,7 @@ fn a_step_count_that_does_not_match_the_payload_is_refused() {
     );
     // And the same bytes under the right kind do parse, so the refusal above
     // is about the kind and nothing else.
-    assert!(matches!(
-        payload::decode(MDR, &[0x57, 0x00, 0xA0, 0x02, 1, 2]),
-        Reading::Equalizer(_)
-    ));
+    assert!(matches!(payload::decode(MDR, &[0x57, 0x00, 0xA0, 0x02, 1, 2]), Reading::Equalizer(_)));
 }
 
 #[test]
@@ -554,7 +551,10 @@ fn an_ambiguous_key_is_refused_by_name_rather_than_guessed() {
     match payload::decode(MDR, &[0x69, 0x13, 0, 0, 0, 0, 0]) {
         Reading::Ambiguous { command, kind, len, between } => {
             assert_eq!((command, kind, len), (0x69, Some(0x13), 7));
-            assert_eq!(between, ["NcAsmNtfyParamNcOnOffAsmOnOff", "NcAsmNtfyParamNcOnOffAsmSeamless"]);
+            assert_eq!(
+                between,
+                ["NcAsmNtfyParamNcOnOffAsmOnOff", "NcAsmNtfyParamNcOnOffAsmSeamless"]
+            );
         }
         other => panic!("an ambiguous key decoded as {other:?}"),
     }
@@ -645,7 +645,11 @@ fn the_corpus_play_status_is_read_only_where_its_two_structs_agree() {
     // same thing. A decoder that picked a struct would fail here on the first
     // value its enum does not name.
     for byte in 0u8..=255 {
-        assert_eq!(payload::decode(MDR, &[0xA3, 0x01, 0x00, 0x02, byte]), want, "offset 4 = {byte:#04x}");
+        assert_eq!(
+            payload::decode(MDR, &[0xA3, 0x01, 0x00, 0x02, byte]),
+            want,
+            "offset 4 = {byte:#04x}"
+        );
     }
     // The NTFY reads as the RET does; the two families agree at offsets 0..=3.
     assert_eq!(payload::decode(MDR, &[0xA5, 0x01, 0x00, 0x02, 0x01]), want);
@@ -664,7 +668,10 @@ fn the_corpus_play_status_is_read_only_where_its_two_structs_agree() {
         Reading::PlayStatus(r) => r.status.as_str(),
         other => panic!("decoded as {other:?}"),
     };
-    assert_eq!([0x00u8, 0x01, 0x02, 0x03, 0xFF].map(word), ["unknown", "playing", "paused", "stopped", "unknown"]);
+    assert_eq!(
+        [0x00u8, 0x01, 0x02, 0x03, 0xFF].map(word),
+        ["unknown", "playing", "paused", "stopped", "unknown"]
+    );
 
     // Six bytes is the other RET at this type, which no capture holds.
     assert!(matches!(payload::decode(MDR, &[0xA3, 0x01, 0, 2, 0, 0]), Reading::Unhandled { .. }));
@@ -724,10 +731,10 @@ fn the_dsee_frames_say_which_upscaler_and_whether_it_is_on() {
     let as_capability = payload::decode(MDR, &[0xE1, 0x01, 0x01]);
     let as_param = payload::decode(MDR, &[0xE7, 0x01, 0x01]);
     assert_ne!(as_capability, as_param);
-    assert_eq!(as_capability, Reading::Dsee(payload::DseeReport {
-        upscaling: Some(Upscaling::Dsee),
-        enabled: None,
-    }));
+    assert_eq!(
+        as_capability,
+        Reading::Dsee(payload::DseeReport { upscaling: Some(Upscaling::Dsee), enabled: None })
+    );
 
     // AUDIO_RET_STATUS arrives at the same inquired type, and is read as
     // libmdr reads it: `AudioRetStatusCommon`, whose type is unpinned, with
@@ -735,8 +742,14 @@ fn the_dsee_frames_say_which_upscaler_and_whether_it_is_on() {
     // is `AudioNotifyStatusCommon`, the same three fields.
     let status = payloads_for("AUDIO_RET_STATUS");
     assert_eq!(status[0], vec![0xE3, 0x01, 0x00]);
-    assert_eq!(payload::decode(MDR, &status[0]), Reading::UpscalingStatus { available: Switch::On });
-    assert_eq!(payload::decode(MDR, &[0xE5, 0x01, 0x01]), Reading::UpscalingStatus { available: Switch::Off });
+    assert_eq!(
+        payload::decode(MDR, &status[0]),
+        Reading::UpscalingStatus { available: Switch::On }
+    );
+    assert_eq!(
+        payload::decode(MDR, &[0xE5, 0x01, 0x01]),
+        Reading::UpscalingStatus { available: Switch::Off }
+    );
     assert_eq!(payload::grounds(MDR, &status[0]), Some(payload::Grounds::ReferenceClient));
     // At any other type it is not this message.
     assert!(matches!(payload::decode(MDR, &[0xE3, 0x02, 0x00]), Reading::Unhandled { .. }));
@@ -752,7 +765,10 @@ fn the_dsee_frames_say_which_upscaler_and_whether_it_is_on() {
         Reading::Dsee(r) => r.upscaling.expect("a type").as_str(),
         other => panic!("decoded as {other:?}"),
     };
-    assert_eq!([0x00u8, 0x01, 0x02, 0x03, 0xFF].map(word), ["hx", "standard", "hx_ai", "ultimate", "unknown"]);
+    assert_eq!(
+        [0x00u8, 0x01, 0x02, 0x03, 0xFF].map(word),
+        ["hx", "standard", "hx_ai", "ultimate", "unknown"]
+    );
 }
 
 #[test]
@@ -775,7 +791,11 @@ fn the_codec_frame_names_the_codec_and_nothing_else_on_that_command() {
         (0x30, Codec::Lc3, "lc3"),
         (0xFF, Codec::Other(0xFF), "unknown"),
     ] {
-        assert_eq!(payload::decode(MDR, &[0x13, 0x02, byte]), Reading::Codec(codec), "0x{byte:02x}");
+        assert_eq!(
+            payload::decode(MDR, &[0x13, 0x02, byte]),
+            Reading::Codec(codec),
+            "0x{byte:02x}"
+        );
         assert_eq!(codec.as_str(), word);
     }
     assert_eq!(Codec::from_byte(0x7E), Codec::Other(0x7E));
@@ -790,7 +810,10 @@ fn the_codec_frame_names_the_codec_and_nothing_else_on_that_command() {
     assert!(matches!(payload::decode(MDR, &[0x13, 0x01, 0x00, 0x00]), Reading::Unhandled { .. }));
     assert!(matches!(payload::decode(MDR, &[0x13, 0x02]), Reading::Unhandled { .. }));
     assert!(matches!(payload::decode(MDR, &[0x13, 0x02, 0x02, 0x00]), Reading::Unhandled { .. }));
-    assert!(matches!(payload::decode(DataType::DataMdrNo2, &[0x13, 0x02, 0x02]), Reading::Unhandled { .. }));
+    assert!(matches!(
+        payload::decode(DataType::DataMdrNo2, &[0x13, 0x02, 0x02]),
+        Reading::Unhandled { .. }
+    ));
 }
 
 #[test]
@@ -867,10 +890,7 @@ fn the_other_system_replies_are_left_alone() {
     // SMART_TALKING_MODE_TYPE1 (0x02) shares the RET_PARAM struct but NOT the
     // extended one: TYPE1's is five bytes with a voiceFocus in the middle, so
     // accepting both would read a timeout out of a voice-focus byte.
-    assert!(matches!(
-        payload::decode(MDR, &[0xF7, 0x02, 0x01, 0x01]),
-        Reading::Unhandled { .. }
-    ));
+    assert!(matches!(payload::decode(MDR, &[0xF7, 0x02, 0x01, 0x01]), Reading::Unhandled { .. }));
     assert!(matches!(
         payload::decode(MDR, &[0xFB, 0x02, 0x00, 0x01, 0x00]),
         Reading::Unhandled { .. }
@@ -927,10 +947,7 @@ fn the_same_bytes_on_the_other_table_are_not_the_same_message() {
     // out of the wrong enum.
     let battery = [0x23u8, 0x09, 0x00, 0x00, 0x64, 0x00, 0x64, 0x64];
     assert!(matches!(payload::decode(MDR, &battery), Reading::Battery(_)));
-    assert!(matches!(
-        payload::decode(DataType::DataMdrNo2, &battery),
-        Reading::Unhandled { .. }
-    ));
+    assert!(matches!(payload::decode(DataType::DataMdrNo2, &battery), Reading::Unhandled { .. }));
 
     // The support-function reply is the one exception, and it is exempt
     // because its HEADER is table-neutral -- 0x07 and FIXED_VALUE are the same
@@ -981,9 +998,16 @@ fn the_captured_keys_are_exactly_the_ones_the_corpus_decodes() {
 #[test]
 fn a_frame_nothing_decodes_has_no_grounds_and_a_header_only_decode_says_so() {
     // The plain single-battery form: decoded, never captured.
-    assert_eq!(payload::grounds(MDR, &[0x23, 0x00, 0x49, 0x01]), Some(payload::Grounds::HeaderOnly));
+    assert_eq!(
+        payload::grounds(MDR, &[0x23, 0x00, 0x49, 0x01]),
+        Some(payload::Grounds::HeaderOnly)
+    );
     // A captured key.
-    assert_eq!(payload::grounds(MDR, &[0x23, 0x09, 0x46, 0x00, 0x46, 0x00, 0x1e, 0x1e]).map(|g| g.as_str()), Some("captured"));
+    assert_eq!(
+        payload::grounds(MDR, &[0x23, 0x09, 0x46, 0x00, 0x46, 0x00, 0x1e, 0x1e])
+            .map(|g| g.as_str()),
+        Some("captured")
+    );
     // Nothing decodes this.
     assert_eq!(payload::grounds(MDR, &[0x01, 0x00]), None);
 }
@@ -999,7 +1023,12 @@ fn the_ambient_level_range_is_read_from_the_capability_reply_and_nothing_less() 
         Reading::NoiseCapability { kind, ranges } => {
             assert_eq!(kind, 0x17);
             assert_eq!(ranges.len(), 2);
-            assert!(!ranges[0].voice && ranges[0].min == 1 && ranges[0].max == 20 && ranges[0].step == 1);
+            assert!(
+                !ranges[0].voice
+                    && ranges[0].min == 1
+                    && ranges[0].max == 20
+                    && ranges[0].step == 1
+            );
             assert!(ranges[1].voice && ranges[1].max == 10);
             assert!(ranges[0].admits(20) && !ranges[0].admits(21) && !ranges[0].admits(0));
         }
@@ -1015,14 +1044,20 @@ fn the_ambient_level_range_is_read_from_the_capability_reply_and_nothing_less() 
         ("a zero step", vec![0x61, 0x17, 0x01, 0x00, 0x01, 0x14, 0x00]),
         ("min above max", vec![0x61, 0x17, 0x01, 0x00, 0x14, 0x01, 0x01]),
         ("a mode that is neither NORMAL nor VOICE", vec![0x61, 0x17, 0x01, 0x02, 0x01, 0x14, 0x01]),
-        ("a mode listed twice", vec![0x61, 0x17, 0x02, 0x00, 0x01, 0x14, 0x01, 0x00, 0x01, 0x0A, 0x01]),
+        (
+            "a mode listed twice",
+            vec![0x61, 0x17, 0x02, 0x00, 0x01, 0x14, 0x01, 0x00, 0x01, 0x0A, 0x01],
+        ),
         ("no ranges at all", vec![0x61, 0x17, 0x00]),
         ("a type outside the seamless family", vec![0x61, 0x01, 0x01, 0x00, 0x01, 0x14, 0x01]),
         // 0x13 has a second struct with one-byte modes and no ranges: 3 + n.
         ("the 0x13 on/off form", vec![0x61, 0x13, 0x02, 0x00, 0x01]),
     ];
     for (why, bytes) in refused {
-        assert!(matches!(payload::decode(MDR, &bytes), Reading::Unhandled { .. }), "{why} was read as a range");
+        assert!(
+            matches!(payload::decode(MDR, &bytes), Reading::Unhandled { .. }),
+            "{why} was read as a range"
+        );
     }
     // And on table 2 the same byte is LEA_RET_CAPABILITY.
     assert!(matches!(payload::decode(DataType::DataMdrNo2, &good), Reading::Unhandled { .. }));
@@ -1039,7 +1074,10 @@ fn each_nc_asm_layout_reads_its_own_offsets() {
 
     // 0x15, Gadgetbridge's WH-1000XM5: the 0x17 offsets. On, ASM, voice, 7.
     let n = noise(&[0x67, 0x15, 0x01, 0x01, 0x01, 0x01, 0x07]);
-    assert_eq!((n.mode, n.focus_on_voice, n.ambient_level), (NoiseMode::Ambient, Some(true), Some(7)));
+    assert_eq!(
+        (n.mode, n.focus_on_voice, n.ambient_level),
+        (NoiseMode::Ambient, Some(true), Some(7))
+    );
 
     // 0x19, noise adaptation: the same five, then the adaptive switch and its
     // sensitivity at the END -- the level stays at offset 6.
@@ -1063,7 +1101,10 @@ fn each_nc_asm_layout_reads_its_own_offsets() {
     assert_eq!(noise(&[0x67, 0x13, 0x01, 0x01, 0x01, 0x00, 0x09]).mode, NoiseMode::Anc);
     assert_eq!(noise(&[0x67, 0x13, 0x01, 0x01, 0x00, 0x00, 0x09]).mode, NoiseMode::Ambient);
     let n = noise(&[0x67, 0x13, 0x01, 0x01, 0x00, 0x01, 0x09]);
-    assert_eq!((n.mode, n.focus_on_voice, n.ambient_level), (NoiseMode::Ambient, Some(true), Some(9)));
+    assert_eq!(
+        (n.mode, n.focus_on_voice, n.ambient_level),
+        (NoiseMode::Ambient, Some(true), Some(9))
+    );
     let n = noise(&[0x67, 0x13, 0x01, 0x01, 0x00, 0x00, 0x01]);
     assert_eq!((n.focus_on_voice, n.ambient_level), (Some(false), Some(1)));
 
@@ -1076,7 +1117,10 @@ fn each_nc_asm_layout_reads_its_own_offsets() {
     assert_eq!(noise(&[0x67, 0x19, 0x01, 0x00, 0x00, 0x00, 0x0C, 0x01, 0x02]).mode, NoiseMode::Off);
 
     // A length no struct at that type has is not read.
-    for bytes in [&[0x67u8, 0x15, 0x01, 0x01, 0x01, 0x01][..], &[0x67, 0x19, 0x01, 0x01, 0x00, 0x00, 0x0C][..]] {
+    for bytes in [
+        &[0x67u8, 0x15, 0x01, 0x01, 0x01, 0x01][..],
+        &[0x67, 0x19, 0x01, 0x01, 0x00, 0x00, 0x0C][..],
+    ] {
         assert!(matches!(payload::decode(MDR, bytes), Reading::Unhandled { .. }), "{bytes:02x?}");
     }
     // And the 0x13 NOTIFY at seven bytes is still the reference's collision.
@@ -1092,7 +1136,10 @@ fn each_nc_asm_layout_reports_what_it_stands_on() {
     let g = |bytes: &[u8]| payload::grounds(MDR, bytes);
     assert_eq!(g(&[0x67, 0x17, 0x01, 0x00, 0x01, 0x00, 0x14]), Some(Grounds::Captured));
     assert_eq!(g(&[0x67, 0x15, 0x01, 0x01, 0x01, 0x01, 0x07]), Some(Grounds::ThirdParty));
-    assert_eq!(g(&[0x67, 0x19, 0x01, 0x01, 0x00, 0x00, 0x0C, 0x01, 0x02]), Some(Grounds::ReferenceClient));
+    assert_eq!(
+        g(&[0x67, 0x19, 0x01, 0x01, 0x00, 0x00, 0x0C, 0x01, 0x02]),
+        Some(Grounds::ReferenceClient)
+    );
     assert_eq!(g(&[0x67, 0x22, 0x01, 0x01, 0x00, 0x05]), Some(Grounds::ReferenceClient));
     assert_eq!(g(&[0x67, 0x01, 0x01, 0x01, 0x01]), Some(Grounds::HeaderOnly));
     assert_eq!(g(&[0x61, 0x17, 0x01, 0x00, 0x01, 0x14, 0x01]), Some(Grounds::HeaderOnly));
@@ -1116,7 +1163,11 @@ fn the_connection_mode_is_read_at_both_of_its_types_and_no_other() {
         // LOW_LATENCY_PRIOR_BETA has no word in the C++ daemon's document.
         (&[0xE7, 0x02, 0x02], 0x02, PriorMode::LowLatencyBeta, "unknown"),
     ] {
-        assert_eq!(payload::decode(MDR, bytes), Reading::Connection { kind, prior }, "{bytes:02x?}");
+        assert_eq!(
+            payload::decode(MDR, bytes),
+            Reading::Connection { kind, prior },
+            "{bytes:02x?}"
+        );
         assert_eq!(prior.as_str(), word);
     }
     assert_eq!(payload::grounds(MDR, &[0xE7, 0x02, 0x01]), Some(payload::Grounds::HeaderOnly));
@@ -1125,8 +1176,14 @@ fn the_connection_mode_is_read_at_both_of_its_types_and_no_other() {
     // (T1:2807, 2820) and libmdr's validation drops anything else, so a
     // reading of any other value stands on less than its key: against the
     // header, at either type and volunteered or asked.
-    for bytes in [&[0xE7u8, 0x02, 0x00][..], &[0xE7, 0x00, 0x00], &[0xE9, 0x02, 0x00], &[0xE7, 0x02, 0x02]] {
-        assert_eq!(payload::grounds(MDR, bytes), Some(payload::Grounds::AgainstHeader), "{bytes:02x?}");
+    for bytes in
+        [&[0xE7u8, 0x02, 0x00][..], &[0xE7, 0x00, 0x00], &[0xE9, 0x02, 0x00], &[0xE7, 0x02, 0x02]]
+    {
+        assert_eq!(
+            payload::grounds(MDR, bytes),
+            Some(payload::Grounds::AgainstHeader),
+            "{bytes:02x?}"
+        );
     }
     assert_eq!(payload::Grounds::AgainstHeader.as_str(), "against-header");
 
@@ -1136,7 +1193,10 @@ fn the_connection_mode_is_read_at_both_of_its_types_and_no_other() {
     for bytes in [&[0xE7u8, 0x05, 0x00, 0x00][..], &[0xE7, 0x03, 0x00], &[0xE7, 0x02, 0x00, 0x00]] {
         assert!(matches!(payload::decode(MDR, bytes), Reading::Unhandled { .. }), "{bytes:02x?}");
     }
-    assert!(matches!(payload::decode(DataType::DataMdrNo2, &[0xE7, 0x02, 0x00]), Reading::Unhandled { .. }));
+    assert!(matches!(
+        payload::decode(DataType::DataMdrNo2, &[0xE7, 0x02, 0x00]),
+        Reading::Unhandled { .. }
+    ));
     // And the DSEE param reply at UPSCALING is still DSEE: the type, not the
     // command, separates the two.
     assert!(matches!(payload::decode(MDR, &[0xE7, 0x01, 0x01]), Reading::Dsee(_)));
@@ -1155,7 +1215,11 @@ fn table_two_voice_guidance_safe_listening_and_pairing_read_as_the_reference_cli
     assert!(vg.contains(&vec![0x47, 0x01, 0x00, 0x01]), "{vg:02x?}");
     assert_eq!(
         payload::decode(T2, &[0x47, 0x01, 0x00, 0x01]),
-        Reading::VoiceGuidance(VoiceGuidanceReport { enabled: Some(Switch::On), language: Some(0x01), volume: None })
+        Reading::VoiceGuidance(VoiceGuidanceReport {
+            enabled: Some(Switch::On),
+            language: Some(0x01),
+            volume: None
+        })
     );
     assert_eq!(payload::voice_guidance_language(0x01), "english");
     assert_eq!(payload::voice_guidance_language(0xF0), "chinese");
@@ -1168,7 +1232,9 @@ fn table_two_voice_guidance_safe_listening_and_pairing_read_as_the_reference_cli
     // The three-byte forms carry the switch alone, at 0x00..=0x03.
     for kind in 0x00u8..=0x03 {
         match payload::decode(T2, &[0x47, kind, 0x00]) {
-            Reading::VoiceGuidance(r) => assert_eq!((r.enabled, r.language), (Some(Switch::On), None)),
+            Reading::VoiceGuidance(r) => {
+                assert_eq!((r.enabled, r.language), (Some(Switch::On), None))
+            }
             other => panic!("0x{kind:02x} decoded as {other:?}"),
         }
     }
@@ -1182,7 +1248,10 @@ fn table_two_voice_guidance_safe_listening_and_pairing_read_as_the_reference_cli
         }
     }
     for byte in [0x03u8, 0x7F, 0x80, 0xFD] {
-        assert!(matches!(payload::decode(T2, &[0x47, 0x20, byte]), Reading::Unhandled { .. }), "{byte:#04x}");
+        assert!(
+            matches!(payload::decode(T2, &[0x47, 0x20, byte]), Reading::Unhandled { .. }),
+            "{byte:#04x}"
+        );
     }
 
     // Safe listening: raw, both bytes, at the four safe-listening types only.
@@ -1198,7 +1267,11 @@ fn table_two_voice_guidance_safe_listening_and_pairing_read_as_the_reference_cli
     assert_eq!(peri, vec![vec![0x33, 0x02, 0x00, 0x00]]);
     assert_eq!(payload::decode(T2, &peri[0]), Reading::PairingMode { on: false });
     assert_eq!(payload::decode(T2, &[0x33, 0x02, 0x01, 0x00]), Reading::PairingMode { on: true });
-    assert_eq!(payload::decode(T2, &[0x35, 0x02, 0x01, 0x00]), Reading::PairingMode { on: true }, "NTFY");
+    assert_eq!(
+        payload::decode(T2, &[0x35, 0x02, 0x01, 0x00]),
+        Reading::PairingMode { on: true },
+        "NTFY"
+    );
     assert_eq!(payload::decode(T2, &[0x33, 0x02, 0x01, 0x01]), Reading::PairingMode { on: false });
     assert!(matches!(payload::decode(T2, &[0x33, 0x02, 0x02, 0x00]), Reading::Unhandled { .. }));
     assert!(matches!(payload::decode(T2, &[0x33, 0x02, 0x01, 0x07]), Reading::Unhandled { .. }));
@@ -1207,17 +1280,34 @@ fn table_two_voice_guidance_safe_listening_and_pairing_read_as_the_reference_cli
     // 1: PERI_NTFY_STATUS on PERI_RET_STATUS's grounds, and the corpus's
     // paired-device list (000077, PERI_RET_PARAM, captured) sent as
     // PERI_NTFY_PARAM on the same grounds as the reply that was captured.
-    assert_eq!(payload::grounds(T2, &[0x35, 0x02, 0x00, 0x00]), Some(payload::Grounds::ReferenceClient), "NTFY");
+    assert_eq!(
+        payload::grounds(T2, &[0x35, 0x02, 0x00, 0x00]),
+        Some(payload::Grounds::ReferenceClient),
+        "NTFY"
+    );
     let list = payloads_for("PERI_RET_PARAM");
     assert_eq!(list.len(), 1);
     assert_eq!(payload::grounds(T2, &list[0]), Some(payload::Grounds::Captured));
     let mut volunteered = list[0].clone();
     volunteered[0] = 0x39;
     assert!(matches!(payload::decode(T2, &volunteered), Reading::PairedDevices(_)));
-    assert_eq!(payload::grounds(T2, &volunteered), Some(payload::Grounds::Captured), "PERI_NTFY_PARAM");
+    assert_eq!(
+        payload::grounds(T2, &volunteered),
+        Some(payload::Grounds::Captured),
+        "PERI_NTFY_PARAM"
+    );
     assert_eq!(payload::key(T2, &volunteered), payload::key(T2, &list[0]));
-    for bytes in [&[0x47u8, 0x01, 0x00, 0x01][..], &[0x47, 0x20, 0x00], &[0x5B, 0x03, 0xFF, 0x00], &[0x33, 0x02, 0x00, 0x00]] {
-        assert_eq!(payload::grounds(T2, bytes), Some(payload::Grounds::ReferenceClient), "{bytes:02x?}");
+    for bytes in [
+        &[0x47u8, 0x01, 0x00, 0x01][..],
+        &[0x47, 0x20, 0x00],
+        &[0x5B, 0x03, 0xFF, 0x00],
+        &[0x33, 0x02, 0x00, 0x00],
+    ] {
+        assert_eq!(
+            payload::grounds(T2, bytes),
+            Some(payload::Grounds::ReferenceClient),
+            "{bytes:02x?}"
+        );
         // TABLE ONE IS ANOTHER NAMESPACE: the same bytes there are not these.
         assert!(
             !matches!(
@@ -1235,8 +1325,14 @@ fn an_alert_is_read_raw_and_named_from_the_header() {
     // FIXED_MESSAGE only. No capture holds one: the headset asked nothing
     // while the corpus was recorded (`decode_alert` has why that, and not
     // alerts being off, is the likely reason).
-    assert_eq!(payload::decode(MDR, &[0x99, 0x00, 0x07, 0x01]), Reading::Alert { message: 0x07, action: 0x01 });
-    assert_eq!(payload::grounds(MDR, &[0x99, 0x00, 0x07, 0x01]), Some(payload::Grounds::ReferenceClient));
+    assert_eq!(
+        payload::decode(MDR, &[0x99, 0x00, 0x07, 0x01]),
+        Reading::Alert { message: 0x07, action: 0x01 }
+    );
+    assert_eq!(
+        payload::grounds(MDR, &[0x99, 0x00, 0x07, 0x01]),
+        Some(payload::Grounds::ReferenceClient)
+    );
     // Another alert type, another length, or table 2: not this message.
     for (table, bytes) in [
         (MDR, &[0x99u8, 0x02, 0x07, 0x01][..]),
@@ -1248,7 +1344,10 @@ fn an_alert_is_read_raw_and_named_from_the_header() {
 
     // The names are the header's, transcribed whole: 107 declared values.
     assert_eq!(payload::alert_message_name(0x07), Some("DISCONNECT_CAUSED_BY_CHANGING_MULTIPOINT"));
-    assert_eq!(payload::alert_message_name(0x95), Some("CAUTION_FOR_USB_OVERHEAT_DETECTION_DURING_CASE_IN"));
+    assert_eq!(
+        payload::alert_message_name(0x95),
+        Some("CAUTION_FOR_USB_OVERHEAT_DETECTION_DURING_CASE_IN")
+    );
     assert_eq!(payload::alert_message_name(0x04), None, "0x04 is a hole in the enum");
     assert_eq!((0u8..=255).filter(|b| payload::alert_message_name(*b).is_some()).count(), 107);
     assert_eq!(payload::alert_action_word(0x01), "positive_negative");
@@ -1262,8 +1361,14 @@ fn an_alert_is_read_raw_and_named_from_the_header() {
         payload::alert_disconnects(0x0B),
         "CAUTION_FOR_DISABLE_TOUCH_SENSOR_PANEL_AND_RECONNECTION -- a WH-1000XM5's touch panel"
     );
-    assert!(payload::alert_disconnects(0x19), "FOREGROUND_CAUTION_NEED_DISCONNECTION_FOR_ENABLING_WAKE_WORD");
-    assert!(!payload::alert_disconnects(0x1F), "CAUTION_FOR_GATT_DISCONNECTION_FOR_SAR is the LE link");
+    assert!(
+        payload::alert_disconnects(0x19),
+        "FOREGROUND_CAUTION_NEED_DISCONNECTION_FOR_ENABLING_WAKE_WORD"
+    );
+    assert!(
+        !payload::alert_disconnects(0x1F),
+        "CAUTION_FOR_GATT_DISCONNECTION_FOR_SAR is the LE link"
+    );
     assert!(!payload::alert_disconnects(0x08), "a battery caution is not a disconnect");
     assert!(!payload::alert_disconnects(0x04), "an undeclared byte promises nothing");
     // THE WHOLE SET, over every byte, so the rule cannot drift by one name
@@ -1271,9 +1376,9 @@ fn an_alert_is_read_raw_and_named_from_the_header() {
     // 0x10, 0x11, 0x14, 0x15 end `..._AND_RECONNECTION...`; 0x19 says
     // NEED_DISCONNECTION; the rest are DISCONNECT_* and NEED_DISCONNECTION_*.
     let want: Vec<u8> = vec![
-        0x00, 0x01, 0x02, 0x06, 0x07, 0x0B, 0x0D, 0x10, 0x11, 0x14, 0x15, 0x19, 0x24, 0x25, 0x26, 0x27, 0x28,
-        0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x40, 0x41, 0x56, 0x57, 0x58,
-        0x74, 0x75, 0x76, 0x77,
+        0x00, 0x01, 0x02, 0x06, 0x07, 0x0B, 0x0D, 0x10, 0x11, 0x14, 0x15, 0x19, 0x24, 0x25, 0x26,
+        0x27, 0x28, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x40,
+        0x41, 0x56, 0x57, 0x58, 0x74, 0x75, 0x76, 0x77,
     ];
     let got: Vec<u8> = (0u8..=255).filter(|b| payload::alert_disconnects(*b)).collect();
     assert_eq!(got, want);

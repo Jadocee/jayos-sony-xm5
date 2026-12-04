@@ -51,12 +51,12 @@
 //! A handler that set a flag would also need something to notice it, and the
 //! threads that would have to notice are all blocked on the kernel.
 
-use sony_xm5::support::{cli::Args, emit};
 use sony_xm5::sony::{
     self, link,
     serve::{self, Dispatch},
     session::{ClientId, Down, Effect, Input, Limits, Note, Peer, Session},
 };
+use sony_xm5::support::{cli::Args, emit};
 use std::collections::HashMap;
 use std::process::ExitCode;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -147,9 +147,9 @@ const REDIAL_LONGEST: Duration = Duration::from_secs(60);
 /// on a 2.4 GHz desk, and a headset that is streaming is exactly the one a
 /// dial reaches. So a headset this daemon cannot hold a link to is asked
 /// once every five minutes at most, rather than once a minute for ever.
-/// READ EVIDENCE: the owner reported a WH-1000XM5's audio laggy and cutting
-/// out on 2026-11-12, and nothing in this repository has measured what a
-/// dial costs a stream; the backoff is the cheap side of that bet.
+/// READ EVIDENCE: a WH-1000XM5's audio has lagged and cut out, and nothing
+/// in this repository has measured what a dial costs a stream; the backoff
+/// is the cheap side of that bet.
 const REDIAL_ON_AIR_LONGEST: Duration = Duration::from_secs(300);
 
 /// How long a link must last before its end counts as the end of a session
@@ -168,7 +168,10 @@ const LINK_STEADY: Duration = Duration::from_secs(30);
 
 /// What the engine thread is told about.
 enum Msg {
-    LinkUp { peer: Peer, writer: link::Channel },
+    LinkUp {
+        peer: Peer,
+        writer: link::Channel,
+    },
     Bytes(Vec<u8>),
     /// Why the link ended, as `read_until_gone` saw it -- NOT as a sentence.
     ///
@@ -181,7 +184,11 @@ enum Msg {
     /// Headphones integration drew a red fault for the normal case
     /// (jayos's `readSony`, `ts/src/settings/Integration.ts`).
     LinkDown(Down),
-    Command { id: ClientId, line: String, reply: Sender<String> },
+    Command {
+        id: ClientId,
+        line: String,
+        reply: Sender<String>,
+    },
     /// The dialler could not reach a headset, and this is what to say about
     /// it in the document.
     Trouble(String),
@@ -317,10 +324,10 @@ impl Dispatch for Mailbox {
             // The engine has its own, shorter deadline on a headset, so this
             // one expiring means the ENGINE is wedged rather than the headset.
             // Said differently for exactly that reason.
-            Err(RecvTimeoutError::Timeout) => "error this daemon did not answer in time".to_string(),
-            Err(RecvTimeoutError::Disconnected) => {
-                "error this daemon is shutting down".to_string()
+            Err(RecvTimeoutError::Timeout) => {
+                "error this daemon did not answer in time".to_string()
             }
+            Err(RecvTimeoutError::Disconnected) => "error this daemon is shutting down".to_string(),
         }
     }
 }
@@ -385,9 +392,7 @@ fn run_engine(
                 waiting.insert(id, reply);
                 session.step(Input::Command { now: now(began), id, line: &line })
             }
-            Ok(Msg::Trouble(what)) => {
-                session.step(Input::Trouble { now: now(began), what: &what })
-            }
+            Ok(Msg::Trouble(what)) => session.step(Input::Trouble { now: now(began), what: &what }),
             Err(RecvTimeoutError::Timeout) => session.step(Input::Tick { now: now(began) }),
         };
 
@@ -494,12 +499,18 @@ fn log(note: &Note) {
             eprintln!("jayos-sonyd: no decoder for command {command:?} kind {kind:?} len {len}");
         }
         Note::Ambiguous { command, kind, len } => {
-            eprintln!("jayos-sonyd: ambiguous message: command {command:?} kind {kind:?} len {len}");
+            eprintln!(
+                "jayos-sonyd: ambiguous message: command {command:?} kind {kind:?} len {len}"
+            );
         }
         Note::Refused(refusal) => eprintln!("jayos-sonyd: refused: {}", refusal.message()),
-        Note::StrayAck { seq } => eprintln!("jayos-sonyd: an acknowledgement for seq {seq}, unasked"),
+        Note::StrayAck { seq } => {
+            eprintln!("jayos-sonyd: an acknowledgement for seq {seq}, unasked")
+        }
         Note::Sent { command, kind, tier, set } => {
-            eprintln!("jayos-sonyd: sending {set} (command {command:#04x} kind {kind:#04x}), {tier}");
+            eprintln!(
+                "jayos-sonyd: sending {set} (command {command:#04x} kind {kind:#04x}), {tier}"
+            );
         }
     }
 }
@@ -685,9 +696,11 @@ fn find_headset() -> Result<(link::Device, Vec<link::Mdr>), link::LinkError> {
     .map_err(|e| link::LinkError::Io(named(e)))?;
     for device in link::connected_devices(&listing.stdout) {
         let mac = device.mac.to_string();
-        let Ok(info) =
-            sony_xm5::support::proc::output_within("bluetoothctl", &["info", &mac], INVENTORY_TIMEOUT)
-        else {
+        let Ok(info) = sony_xm5::support::proc::output_within(
+            "bluetoothctl",
+            &["info", &mac],
+            INVENTORY_TIMEOUT,
+        ) else {
             continue;
         };
         let services = link::mdr_services(&info.stdout);
@@ -727,8 +740,14 @@ mod tests {
         // The socket's timer starts before the engine stamps the frame, so
         // equal is not enough for the first pair.
         let engine = Duration::from_millis(Limits::default().ack_wait);
-        assert!(engine < DISPATCH_WAIT, "the engine's answer would arrive after the socket gave up");
-        assert!(DISPATCH_WAIT < Duration::from_secs(3), "the socket's answer would arrive after jayos-sony gave up");
+        assert!(
+            engine < DISPATCH_WAIT,
+            "the engine's answer would arrive after the socket gave up"
+        );
+        assert!(
+            DISPATCH_WAIT < Duration::from_secs(3),
+            "the socket's answer would arrive after jayos-sony gave up"
+        );
     }
 
     /// The pauses a run of the same outcome produces, from a fresh start.
@@ -782,6 +801,9 @@ mod tests {
     fn the_ceilings_are_in_the_order_their_costs_are() {
         assert!(REDIAL_FIRST < REDIAL_LONGEST);
         assert!(REDIAL_LONGEST < REDIAL_ON_AIR_LONGEST);
-        assert!(LINK_STEADY >= ONCE_LONGEST, "a handshake that finished inside a one-shot run's bound must not count as a session");
+        assert!(
+            LINK_STEADY >= ONCE_LONGEST,
+            "a handshake that finished inside a one-shot run's bound must not count as a session"
+        );
     }
 }

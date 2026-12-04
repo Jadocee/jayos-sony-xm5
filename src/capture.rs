@@ -393,7 +393,9 @@ impl std::fmt::Display for ImportError {
             ImportError::Datalink(d) => {
                 write!(f, "btsnoop datalink {d} is not one this reads (1001, 1002, 2001)")
             }
-            ImportError::Truncated(at) => write!(f, "a record at byte {at} runs past the end of the file"),
+            ImportError::Truncated(at) => {
+                write!(f, "a record at byte {at} runs past the end of the file")
+            }
             ImportError::NoStream => write!(f, "no RFCOMM stream in it carries MDR frames"),
         }
     }
@@ -445,7 +447,8 @@ fn acl_packets(file: &[u8]) -> Result<Vec<Acl>, ImportError> {
         let header = file.get(at..at + 24).ok_or(ImportError::Truncated(at))?;
         let included = be32(header, 4).ok_or(ImportError::Truncated(at))? as usize;
         let flags = be32(header, 8).ok_or(ImportError::Truncated(at))?;
-        let stamp = u64::from_be_bytes(header[16..24].try_into().map_err(|_| ImportError::Truncated(at))?);
+        let stamp =
+            u64::from_be_bytes(header[16..24].try_into().map_err(|_| ImportError::Truncated(at))?);
         let packet = file.get(at + 24..at + 24 + included).ok_or(ImportError::Truncated(at))?;
         at += 24 + included;
         let ms = stamp.saturating_sub(BTSNOOP_EPOCH_DELTA_US) / 1000;
@@ -522,7 +525,13 @@ fn reassemble(packets: &[Acl]) -> Vec<Pdu> {
             continue;
         }
         let cid = le16(&buf, 2).unwrap_or(0);
-        out.push(Pdu { ms: p.ms, direction: p.direction, handle, cid, payload: buf[4..whole].to_vec() });
+        out.push(Pdu {
+            ms: p.ms,
+            direction: p.direction,
+            handle,
+            cid,
+            payload: buf[4..whole].to_vec(),
+        });
     }
     out
 }
@@ -579,10 +588,13 @@ fn signalled(pdus: &[Pdu]) -> Signalled {
                     }
                 }
                 0x03 => {
-                    let (Some(dest), Some(source)) = (le16(body, 0), le16(body, 2)) else { continue };
+                    let (Some(dest), Some(source)) = (le16(body, 0), le16(body, 2)) else {
+                        continue;
+                    };
                     out.named.push((p.handle, flip(p.direction), dest));
-                    let rfcomm =
-                        asked.iter().any(|(h, d, s)| *h == p.handle && *d == flip(p.direction) && *s == source);
+                    let rfcomm = asked
+                        .iter()
+                        .any(|(h, d, s)| *h == p.handle && *d == flip(p.direction) && *s == source);
                     if rfcomm && le16(body, 4) == Some(0x0000) {
                         out.rfcomm.push((p.handle, flip(p.direction), dest));
                     }
@@ -597,7 +609,8 @@ fn signalled(pdus: &[Pdu]) -> Signalled {
 /// Whether a signalling PDU asks for a new PSM 3 channel: a new RFCOMM
 /// session on that handle starting.
 fn asks_rfcomm(p: &Pdu) -> bool {
-    p.cid == 0x0001 && signals(p).iter().any(|(code, body)| *code == 0x02 && le16(body, 0) == Some(0x0003))
+    p.cid == 0x0001
+        && signals(p).iter().any(|(code, body)| *code == 0x02 && le16(body, 0) == Some(0x0003))
 }
 
 /// The DLCI an RFCOMM SABM opens, or `None` for any other frame. TS 07.10:
@@ -707,7 +720,8 @@ pub fn import(file: &[u8], channel: Option<u8>) -> Result<Imported, ImportError>
     let signalled = signalled(&pdus);
     let rfcomm = |p: &Pdu| {
         let triple = (p.handle, p.direction, p.cid);
-        signalled.rfcomm.contains(&triple) || (p.cid >= 0x0040 && !signalled.named.contains(&triple))
+        signalled.rfcomm.contains(&triple)
+            || (p.cid >= 0x0040 && !signalled.named.contains(&triple))
     };
     let mut sessions: HashMap<u16, u32> = HashMap::new();
     let mut links: HashMap<(u16, u8), u32> = HashMap::new();
@@ -789,12 +803,17 @@ pub fn is_command_name(name: &str) -> bool {
 /// is still spent, so the gap says something was left out. A span that does
 /// not unpack has no name in the scheme and is not written either; its
 /// counter is spent the same way. Returns the names written.
-pub fn write_fixtures(imported: &Imported, dir: &Path, exclude: &[String]) -> io::Result<Vec<String>> {
+pub fn write_fixtures(
+    imported: &Imported,
+    dir: &Path,
+    exclude: &[String],
+) -> io::Result<Vec<String>> {
     std::fs::create_dir_all(dir)?;
     let mut names = Vec::new();
     for (counter, (ms, direction, wire)) in (1u32..).zip(&imported.frames) {
         let Some(name) = fixture_name(*ms, counter, *direction, wire) else { continue };
-        let f = frame::unpack(wire).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{e:?}")))?;
+        let f = frame::unpack(wire)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{e:?}")))?;
         if exclude.iter().any(|e| e == command_name(f.data_type, &f.payload)) {
             continue;
         }
@@ -1003,32 +1022,49 @@ fn hex(bytes: &[u8]) -> String {
 
 /// The items, in `docs/OUTSTANDING.md`'s order.
 pub const ITEMS: &[Item] = &[
-    Item { number: 1, title: "the over-ear battery reply", check: |c| {
-        decodes(c, |r| matches!(r, payload::Reading::Battery(b) if b.main.is_some()))
-            .map_or(Verdict::Open, |p| Verdict::Settled(hex(&p)))
-    } },
-    Item { number: 2, title: "the ambient level's range", check: |c| {
-        decodes(c, |r| matches!(r, payload::Reading::NoiseCapability { .. }))
-            .map_or(Verdict::Open, |p| Verdict::Settled(hex(&p)))
-    } },
-    Item { number: 3, title: "the NC/ASM type a WH-1000XM5 answers at", check: |c| {
-        decodes(c, |r| matches!(r, payload::Reading::Noise(_)))
-            .map_or(Verdict::Open, |p| Verdict::Settled(format!("NCASM at 0x{:02x}: {}", p[1], hex(&p))))
-    } },
+    Item {
+        number: 1,
+        title: "the over-ear battery reply",
+        check: |c| {
+            decodes(c, |r| matches!(r, payload::Reading::Battery(b) if b.main.is_some()))
+                .map_or(Verdict::Open, |p| Verdict::Settled(hex(&p)))
+        },
+    },
+    Item {
+        number: 2,
+        title: "the ambient level's range",
+        check: |c| {
+            decodes(c, |r| matches!(r, payload::Reading::NoiseCapability { .. }))
+                .map_or(Verdict::Open, |p| Verdict::Settled(hex(&p)))
+        },
+    },
+    Item {
+        number: 3,
+        title: "the NC/ASM type a WH-1000XM5 answers at",
+        check: |c| {
+            decodes(c, |r| matches!(r, payload::Reading::Noise(_))).map_or(Verdict::Open, |p| {
+                Verdict::Settled(format!("NCASM at 0x{:02x}: {}", p[1], hex(&p)))
+            })
+        },
+    },
     // AUDIO_SET_PARAM AT A CONNECTION TYPE -- 0x00 or 0x02, the two
     // `encode_connection` writes -- and NOT at UPSCALING (0x01), which is the
     // same command byte carrying a DSEE write. Taking any 0xE8 let `dsee on`
     // and its echo settle this, and the acceptance session sends `dsee on`
     // after a `connection` the captured family refuses.
-    Item { number: 4, title: "a connection-mode write that changes the mode and is read back", check: |c| {
-        changed_and_read_back(
-            c,
-            |p| p.len() == 3 && p[0] == 0xE8 && matches!(p[1], 0x00 | 0x02),
-            |sent, p| p.len() == 3 && matches!(p[0], 0xE7 | 0xE9) && p.get(1) == sent.get(1),
-            2,
-        )
-        .map_or(Verdict::Open, Verdict::Settled)
-    } },
+    Item {
+        number: 4,
+        title: "a connection-mode write that changes the mode and is read back",
+        check: |c| {
+            changed_and_read_back(
+                c,
+                |p| p.len() == 3 && p[0] == 0xE8 && matches!(p[1], 0x00 | 0x02),
+                |sent, p| p.len() == 3 && matches!(p[0], 0xE7 | 0xE9) && p.get(1) == sent.get(1),
+                2,
+            )
+            .map_or(Verdict::Open, Verdict::Settled)
+        },
+    },
     // PAUSE or PLAY, and a play status on the SAME LINK, before the next
     // transport write, that says ENABLE and the status that control asks for
     // -- after one on that link that said otherwise. PlaybackControl (T1:1284)
@@ -1037,28 +1073,41 @@ pub const ITEMS: &[Item] = &[
     // TRACK_DOWN change no status and settle nothing. Any status after the
     // write used to do, including the one every new link asks for, so a
     // reconnect settled a pause the headset ignored.
-    Item { number: 5, title: "a pause or play the headset's own status shows it acted on", check: |c| {
-        let status = |p: &[u8]| p.len() == 5 && matches!(p[0], 0xA3 | 0xA5) && p[1] == 0x01;
-        for at in 0..c.frames.len() {
-            let Some(sent) = t1(c, at, Direction::Tx, |p| p.len() == 4 && p[..3] == [0xA4, 0x01, 0x00]) else {
-                continue;
-            };
-            let want = match sent[3] {
-                0x01 => 0x02,
-                0x07 => 0x01,
-                _ => continue,
-            };
-            let Some(before) = before_on_link(c, at, status) else { continue };
-            if before[3] == want {
-                continue;
+    Item {
+        number: 5,
+        title: "a pause or play the headset's own status shows it acted on",
+        check: |c| {
+            let status = |p: &[u8]| p.len() == 5 && matches!(p[0], 0xA3 | 0xA5) && p[1] == 0x01;
+            for at in 0..c.frames.len() {
+                let Some(sent) =
+                    t1(c, at, Direction::Tx, |p| p.len() == 4 && p[..3] == [0xA4, 0x01, 0x00])
+                else {
+                    continue;
+                };
+                let want = match sent[3] {
+                    0x01 => 0x02,
+                    0x07 => 0x01,
+                    _ => continue,
+                };
+                let Some(before) = before_on_link(c, at, status) else { continue };
+                if before[3] == want {
+                    continue;
+                }
+                let window = after_on_link(c, at, |p| p.first() == Some(&0xA4));
+                if let Some(back) =
+                    window.into_iter().find(|p| status(p) && p[2] == 0x00 && p[3] == want)
+                {
+                    return Verdict::Settled(format!(
+                        "{} then {} then {}",
+                        hex(before),
+                        hex(sent),
+                        hex(back)
+                    ));
+                }
             }
-            let window = after_on_link(c, at, |p| p.first() == Some(&0xA4));
-            if let Some(back) = window.into_iter().find(|p| status(p) && p[2] == 0x00 && p[3] == want) {
-                return Verdict::Settled(format!("{} then {} then {}", hex(before), hex(sent), hex(back)));
-            }
-        }
-        Verdict::Open
-    } },
+            Verdict::Open
+        },
+    },
     // POLARITY IS NOT SETTLED BY A READ-BACK. SET, RET and NTFY all carry the
     // same `GsSettingValue` at offset 3 (T1:4177, 4267, 4323), so a headset
     // that stores the byte it was sent returns it under either reading, and
@@ -1068,71 +1117,108 @@ pub const ITEMS: &[Item] = &[
     // CONNECTED at once (the paired-device list, status non-zero) can only be
     // multipoint on, so the multipoint slot read on the same link must decode
     // as on. Decoded off there, the capture contradicts this package.
-    Item { number: 6, title: "multipoint read as on while two peers are connected", check: |c| {
-        let reading = |i: usize| t1(c, i, Direction::Rx, |_| true).map(|p| (p, payload::decode(DataType::DataMdr, p)));
-        let slot = c.frames.iter().find_map(|(d, t, p)| match payload::decode(*t, p) {
-            payload::Reading::GeneralSettingInfo(info) if *d == Direction::Rx && info.name == "MULTIPOINT_SETTING" => {
-                Some(info.slot)
-            }
-            _ => None,
-        });
-        let Some(slot) = slot else { return Verdict::Open };
-        for (at, (d, t, p)) in c.frames.iter().enumerate() {
-            let payload::Reading::PairedDevices(devices) = payload::decode(*t, p) else { continue };
-            let connected = devices.iter().filter(|peer| peer.status != 0).count();
-            if *d != Direction::Rx || connected < 2 {
-                continue;
-            }
-            // The multipoint reading nearest it on the same link: the last
-            // before, else the first after.
-            let mut found = None;
-            for i in (0..at).rev() {
-                if relinks(c, i) {
-                    break;
+    Item {
+        number: 6,
+        title: "multipoint read as on while two peers are connected",
+        check: |c| {
+            let reading = |i: usize| {
+                t1(c, i, Direction::Rx, |_| true)
+                    .map(|p| (p, payload::decode(DataType::DataMdr, p)))
+            };
+            let slot = c.frames.iter().find_map(|(d, t, p)| match payload::decode(*t, p) {
+                payload::Reading::GeneralSettingInfo(info)
+                    if *d == Direction::Rx && info.name == "MULTIPOINT_SETTING" =>
+                {
+                    Some(info.slot)
                 }
-                if let Some((q, payload::Reading::GeneralSettingParam { slot: s, enabled })) = reading(i) {
-                    if s == slot {
-                        found = Some((q, enabled));
+                _ => None,
+            });
+            let Some(slot) = slot else { return Verdict::Open };
+            for (at, (d, t, p)) in c.frames.iter().enumerate() {
+                let payload::Reading::PairedDevices(devices) = payload::decode(*t, p) else {
+                    continue;
+                };
+                let connected = devices.iter().filter(|peer| peer.status != 0).count();
+                if *d != Direction::Rx || connected < 2 {
+                    continue;
+                }
+                // The multipoint reading nearest it on the same link: the last
+                // before, else the first after.
+                let mut found = None;
+                for i in (0..at).rev() {
+                    if relinks(c, i) {
                         break;
                     }
-                }
-            }
-            for i in at + 1..c.frames.len() {
-                if found.is_some() || relinks(c, i) {
-                    break;
-                }
-                if let Some((q, payload::Reading::GeneralSettingParam { slot: s, enabled })) = reading(i) {
-                    if s == slot {
-                        found = Some((q, enabled));
+                    if let Some((q, payload::Reading::GeneralSettingParam { slot: s, enabled })) =
+                        reading(i)
+                    {
+                        if s == slot {
+                            found = Some((q, enabled));
+                            break;
+                        }
                     }
                 }
+                for i in at + 1..c.frames.len() {
+                    if found.is_some() || relinks(c, i) {
+                        break;
+                    }
+                    if let Some((q, payload::Reading::GeneralSettingParam { slot: s, enabled })) =
+                        reading(i)
+                    {
+                        if s == slot {
+                            found = Some((q, enabled));
+                        }
+                    }
+                }
+                let Some((q, enabled)) = found else { continue };
+                let what =
+                    format!("{} with {connected} peers connected ({})", hex(q), hex(&p[..2]));
+                return if enabled { Verdict::Settled(what) } else { Verdict::Contradicted(what) };
             }
-            let Some((q, enabled)) = found else { continue };
-            let what = format!("{} with {connected} peers connected ({})", hex(q), hex(&p[..2]));
-            return if enabled { Verdict::Settled(what) } else { Verdict::Contradicted(what) };
-        }
-        Verdict::Open
-    } },
-    Item { number: 7, title: "the kernel reads the socket address back", check: |_| {
-        Verdict::NotFromFrames("cargo test -- --ignored on the capture machine")
-    } },
-    Item { number: 10, title: "what an unavailable upscaler says", check: |c| {
-        decodes(c, |r| matches!(r, payload::Reading::UpscalingStatus { available: payload::Switch::Off }))
+            Verdict::Open
+        },
+    },
+    Item {
+        number: 7,
+        title: "the kernel reads the socket address back",
+        check: |_| Verdict::NotFromFrames("cargo test -- --ignored on the capture machine"),
+    },
+    Item {
+        number: 10,
+        title: "what an unavailable upscaler says",
+        check: |c| {
+            decodes(c, |r| {
+                matches!(r, payload::Reading::UpscalingStatus { available: payload::Switch::Off })
+            })
             .map_or(Verdict::Open, |p| Verdict::Settled(hex(&p)))
-    } },
+        },
+    },
     // The four readings plan 23 added. The paired-device list, table 2's
     // fifth, was read before it and is not this item's.
-    Item { number: 11, title: "table 2's four new readings on a WH-1000XM5", check: |c| {
-        let seen = |want: fn(&payload::Reading) -> bool| decodes(c, want).is_some();
-        let all = seen(|r| matches!(r, payload::Reading::VoiceGuidance(v) if v.enabled.is_some()))
-            && seen(|r| matches!(r, payload::Reading::VoiceGuidance(v) if v.volume.is_some()))
-            && seen(|r| matches!(r, payload::Reading::SafeListening(_)))
-            && seen(|r| matches!(r, payload::Reading::PairingMode { .. }));
-        if all { Verdict::Settled("all four decode".to_string()) } else { Verdict::Open }
-    } },
-    Item { number: 13, title: "the page drawn against a live document", check: |_| {
-        Verdict::NotFromFrames("a screenshot of the Headphones page, docs/CAPTURE.md")
-    } },
+    Item {
+        number: 11,
+        title: "table 2's four new readings on a WH-1000XM5",
+        check: |c| {
+            let seen = |want: fn(&payload::Reading) -> bool| decodes(c, want).is_some();
+            let all =
+                seen(|r| matches!(r, payload::Reading::VoiceGuidance(v) if v.enabled.is_some()))
+                    && seen(
+                        |r| matches!(r, payload::Reading::VoiceGuidance(v) if v.volume.is_some()),
+                    )
+                    && seen(|r| matches!(r, payload::Reading::SafeListening(_)))
+                    && seen(|r| matches!(r, payload::Reading::PairingMode { .. }));
+            if all {
+                Verdict::Settled("all four decode".to_string())
+            } else {
+                Verdict::Open
+            }
+        },
+    },
+    Item {
+        number: 13,
+        title: "the page drawn against a live document",
+        check: |_| Verdict::NotFromFrames("a screenshot of the Headphones page, docs/CAPTURE.md"),
+    },
     // A write that CHANGES the slot -- the headset said otherwise on the same
     // link before it -- then a NEW LINK (the headset's CONNECT_RET_PROTOCOL_
     // INFO again), then the same slot read back with the written value. Any
@@ -1141,30 +1227,41 @@ pub const ITEMS: &[Item] = &[
     // it. The alert a multipoint write raises with `--alerts` on is reported
     // beside it, not required: it is how the write is confirmed, not what
     // persists.
-    Item { number: 14, title: "a general-setting write that survives a reconnect", check: |c| {
-        let param = |slot: u8| move |p: &[u8]| p.len() == 4 && matches!(p[0], 0xD7 | 0xD9) && p[1] == slot;
-        for write in 0..c.frames.len() {
-            let Some(sent) = t1(c, write, Direction::Tx, |p| p.len() == 4 && p[0] == 0xD8) else { continue };
-            let Some(before) = before_on_link(c, write, param(sent[1])) else { continue };
-            if before[3] == sent[3] {
-                continue;
+    Item {
+        number: 14,
+        title: "a general-setting write that survives a reconnect",
+        check: |c| {
+            let param = |slot: u8| {
+                move |p: &[u8]| p.len() == 4 && matches!(p[0], 0xD7 | 0xD9) && p[1] == slot
+            };
+            for write in 0..c.frames.len() {
+                let Some(sent) = t1(c, write, Direction::Tx, |p| p.len() == 4 && p[0] == 0xD8)
+                else {
+                    continue;
+                };
+                let Some(before) = before_on_link(c, write, param(sent[1])) else { continue };
+                if before[3] == sent[3] {
+                    continue;
+                }
+                let Some(relink) = (write + 1..c.frames.len()).find(|i| relinks(c, *i)) else {
+                    continue;
+                };
+                let back = (relink + 1..c.frames.len())
+                    .take_while(|i| !relinks(c, *i))
+                    .find_map(|i| t1(c, i, Direction::Rx, |p| param(sent[1])(p) && p[0] == 0xD7));
+                let Some(back) = back.filter(|p| p[3] == sent[3]) else { continue };
+                let alert = decodes(c, |r| matches!(r, payload::Reading::Alert { .. }))
+                    .map_or_else(|| "no alert".to_string(), |a| format!("alert {}", hex(&a)));
+                return Verdict::Settled(format!(
+                    "{} then {} then, after a reconnect, {}; {alert}",
+                    hex(before),
+                    hex(sent),
+                    hex(back)
+                ));
             }
-            let Some(relink) = (write + 1..c.frames.len()).find(|i| relinks(c, *i)) else { continue };
-            let back = (relink + 1..c.frames.len())
-                .take_while(|i| !relinks(c, *i))
-                .find_map(|i| t1(c, i, Direction::Rx, |p| param(sent[1])(p) && p[0] == 0xD7));
-            let Some(back) = back.filter(|p| p[3] == sent[3]) else { continue };
-            let alert = decodes(c, |r| matches!(r, payload::Reading::Alert { .. }))
-                .map_or_else(|| "no alert".to_string(), |a| format!("alert {}", hex(&a)));
-            return Verdict::Settled(format!(
-                "{} then {} then, after a reconnect, {}; {alert}",
-                hex(before),
-                hex(sent),
-                hex(back)
-            ));
-        }
-        Verdict::Open
-    } },
+            Verdict::Open
+        },
+    },
 ];
 
 /// Every item against `capture`.
