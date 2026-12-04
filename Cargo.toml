@@ -16,11 +16,11 @@
 # version, edition, MSRV and licence were inherited. A standalone package has
 # nothing to inherit from, and the values are kept identical so the move is a
 # move and not a change: `DAEMON_VERSION` is built from `CARGO_PKG_VERSION`, and
-# the published document says `qs-1.0.0` before and after.
+# the published document said `qs-1.0.0` on both sides of the move.
 [package]
 name = "jayos-sony-xm5"
 description = "Sony WH-1000XM5 headphones over Bluetooth: the MDR protocol, jayos-sonyd and jayos-sony"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT"

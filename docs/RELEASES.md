@@ -5,7 +5,10 @@ whose `VERSION` file says `MAJOR.MINOR.PATCH` -- and so does `Cargo.toml`'s
 `[package]` version, which the daemon publishes as `qs-<version>`, and the
 checkout recipe's `pkgver` (`tests/shell/test-release.sh` holds all three to
 each other). The first is `1.0.0`, the crate's version since it moved out of
-JayOS.
+JayOS. The second is `1.0.1`: a workflow runs only when its tag is pushed, and
+from the file at that tag, so `v1.0.0`'s run, refused at the check for want of
+mold (below), is not run again, and the step that installs mold reaches a
+release only in the version after it.
 
 JayOS builds a release and nothing else, since 2026-11-12. Its recipe,
 `pkgbuilds/jayos-sony-xm5/PKGBUILD` there, pins one by tag and by commit, and

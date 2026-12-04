@@ -20,7 +20,7 @@
 # recipe whose diff nobody can read.
 
 pkgname=jayos-sony-xm5
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc="Sony WH-1000XM5 headphones over Bluetooth: noise control, battery and settings for the JayOS shell"
 arch=('x86_64' 'aarch64')
