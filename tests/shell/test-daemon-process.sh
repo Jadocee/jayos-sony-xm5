@@ -280,13 +280,22 @@ echo "the daemon's stderr is kept, one run back"
 
 # The daemon's only outlet for a message it has no decoder for is stderr, and
 # that line is what somebody extending the port for an untested headset needs.
+# Started under a umask of 022, the usual one, whatever this suite runs under,
+# so the modes below are the script's own doing.
 rm -rf "$WORK/state"
-run start >/dev/null
+(umask 022 && run start >/dev/null)
 sleep 0.3
 if grep -q 'no decoder for command 0x66' "$STATE/daemon.log" 2>/dev/null; then
     pass "start keeps the daemon's stderr in daemon.log"
 else
     bad "daemon.log does not hold the daemon's stderr: $(cat "$STATE/daemon.log" 2>/dev/null)"
+fi
+# The fake daemon tightens nothing, so these are as the script made them.
+modes=$(stat -c '%a' "$STATE" "$STATE/daemon.log" 2>/dev/null | paste -sd' ' -)
+if [[ "$modes" == "700 600" ]]; then
+    pass "and makes the directory and the log the person's alone: 700 and 600"
+else
+    bad "the directory and the log are '$modes', not '700 600'"
 fi
 
 # A crash at login is followed by a restart, and the restart must not truncate
