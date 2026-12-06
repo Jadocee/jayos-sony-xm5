@@ -250,10 +250,9 @@ pub fn atomic_write_bytes(path: &std::path::Path, data: &[u8]) -> std::io::Resul
     let dir = ensure_private_dir(parent)?;
     let dir_fd = dir.as_raw_fd();
 
-    // SAFETY: getpid cannot fail and has no preconditions.
     let stem =
         std::path::Path::new(file_name).file_stem().and_then(|s| s.to_str()).unwrap_or(file_name);
-    let tmp_name = format!("{stem}.tmp.{}", unsafe { libc::getpid() });
+    let tmp_name = format!("{stem}.tmp.{}", std::process::id());
     let c_tmp = c_name(&tmp_name)?;
     let c_final = c_name(file_name)?;
 
