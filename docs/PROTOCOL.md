@@ -143,7 +143,9 @@ with no radio.
   lines worth reading are `jayos-sonyd: no decoder for command … kind … len …` —
   a message the port has no decoder for, which is what extending it for an
   untested headset starts from. The Headphones page names the file when the
-  daemon is switched on and not running.
+  daemon is switched on and not running. The file is 0600 in a 0700
+  directory: `sony-daemon-process start` makes both under a umask of 077,
+  where before they took the caller's, 0644 and 0755 under the usual one.
 * **Recovery.** A frame the headset does not acknowledge within 1.5 s is
   resent twice at the same sequence — Gadgetbridge's init-retry rule
   (`initSendRunnable`, 1250 ms between sends) — then the link is dropped and
