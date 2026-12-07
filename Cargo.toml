@@ -22,7 +22,11 @@ name = "jayos-sony-xm5"
 description = "Sony WH-1000XM5 headphones over Bluetooth: the MDR protocol, jayos-sonyd and jayos-sony"
 version = "1.0.1"
 edition = "2021"
-rust-version = "1.85"
+# Rust's newest stable release, as JayOS's workspace floor is now: Arch's rust
+# and the rustup toolchain JayOS's bootstrap selects are both at it. It was
+# 1.85, JayOS's floor when the code moved here; no dependency declares more
+# than 1.71.
+rust-version = "1.100"
 license = "MIT"
 repository = "https://github.com/Jadocee/jayos-sony-xm5"
 publish = false

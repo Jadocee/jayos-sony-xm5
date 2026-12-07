@@ -2546,13 +2546,12 @@ fn decode_noise_capability(message: &Message) -> Option<Reading> {
         return None;
     }
     let mut ranges: Vec<AmbientRange> = Vec::with_capacity(count);
-    for element in body[1..].chunks_exact(4) {
-        let voice = match element[0] {
+    for &[mode, min, max, step] in body[1..].as_chunks::<4>().0 {
+        let voice = match mode {
             0x00 => false,
             0x01 => true,
             _ => return None,
         };
-        let (min, max, step) = (element[1], element[2], element[3]);
         if min > max || step == 0 || ranges.iter().any(|r| r.voice == voice) {
             return None;
         }

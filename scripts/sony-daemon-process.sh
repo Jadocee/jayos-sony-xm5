@@ -98,6 +98,12 @@ start_it() {
         (( ${#extra[@]} )) && echo "--alerts applies only to a daemon this starts; stop it first" >&2
         return 0
     fi
+    # The person's alone, the directory and the log in it, as the daemon makes
+    # the directory once it runs: the log is the daemon's stderr, everything it
+    # says about the headset. Made under the caller's umask they were 0755 and
+    # 0644, and the log kept 0644 after the daemon tightened the directory.
+    # The daemon inherits the mask, and asks for 0600 or less of its own.
+    umask 077
     mkdir -p "$LOG_DIR" 2>/dev/null || { echo "cannot create $LOG_DIR" >&2; return 1; }
     # One previous run is kept: the daemon is started at login, and a crash
     # there must not have its notes overwritten by the restart that follows.

@@ -60,6 +60,15 @@ runs at the tag; `notes` writes the release's notes, the commits since the
 release before it, counting only tags that verify as releases; and `publish`
 makes the GitHub release with them.
 
+It does that in two jobs, since 2026-12-06. The first verifies the tag and
+runs the check under a token that can only read: the check runs cargo's build
+scripts and every dependency's code, and a hosted runner's passwordless sudo
+reaches the job's token in the runner's memory whether or not a step was
+handed it. The second, the only job whose token can write, starts once the
+first has passed, checks the tag out afresh, verifies it again, writes the
+notes and publishes, running nothing but this repository's scripts and `gh`.
+`tests/shell/test-release.sh` holds each job to its permission.
+
 Ubuntu's runner has no mold, the linker the recipe builds with, so the
 workflow installs it from Ubuntu's archive before the check. Without it the
 check lists that link as not exercised and exits 2, and the release is
@@ -108,6 +117,12 @@ branch refusal removed, a stranger-signed tag kept rather than deleted, a
 failing check let through, and `verify` letting a tag off `main` through --
 and the suite failed on all five.
 
+RUN again on 2026-12-06, under Rust 1.100.1: `tests/shell/test-release.sh`,
+62 assertions now, the workflow's two jobs among them, each held to its
+permission, with every action pinned by commit; and three more mutations, the
+check given a write token, the publish not waiting for it, and an action
+pinned by tag, each restored afterwards and each failing the suite.
+
 RUN, on GitHub's runners, the workflow for `v1.0.0` on 2026-11-16, which
 refused the release at the check: the runner had no mold, so the check listed
 the link through it as not exercised and exited 2, and nothing was published.
@@ -115,6 +130,6 @@ The tag stands, and JayOS's recipe pins it by tag and commit, which a release
 page does not enter into.
 
 Read, not run: the step that installs mold before the check, added on
-2026-12-03; `gh release create` against GitHub; JayOS's
-`tools/package-release.sh` against this repository; and a release page of it,
-of which none exists yet.
+2026-12-03; the workflow as two jobs; `gh release create` against GitHub;
+JayOS's `tools/package-release.sh` against this repository; and a release
+page of it, of which none exists yet.

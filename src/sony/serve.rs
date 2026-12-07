@@ -200,15 +200,14 @@ pub fn bind(socket: &Path) -> Result<Bound, BindError> {
     }
     let lock = unsafe { std::fs::File::from_raw_fd(lock_fd) };
 
-    // LOCK_NB: a daemon that waited would sit in the background forever behind
-    // a running one, which is worse than saying so.
-    // SAFETY: flock's only precondition is a valid descriptor.
-    if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        let e = std::io::Error::last_os_error();
-        return match e.kind() {
-            ErrorKind::WouldBlock => Err(BindError::AlreadyRunning),
-            _ => Err(BindError::Io(e)),
-        };
+    // Without waiting: a daemon that waited would sit in the background forever
+    // behind a running one, which is worse than saying so. try_lock is
+    // flock(LOCK_EX|LOCK_NB), which needed an unsafe call of libc's before std
+    // had it.
+    match lock.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => return Err(BindError::AlreadyRunning),
+        Err(std::fs::TryLockError::Error(e)) => return Err(BindError::Io(e)),
     }
 
     // We hold the lock, so any SOCKET here is debris from a process that no

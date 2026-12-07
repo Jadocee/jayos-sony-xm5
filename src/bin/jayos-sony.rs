@@ -44,7 +44,6 @@ use sony_xm5::support::{cli::Args, emit, proc};
 use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::io::AsRawFd;
 #[cfg(test)]
 use std::os::unix::net::UnixListener;
 use std::os::unix::net::UnixStream;
@@ -311,11 +310,10 @@ fn daemon_installed() -> bool {
 fn daemon_running() -> bool {
     let lock = sony_xm5::sony::runtime_dir().join("daemon.lock");
     if let Ok(file) = std::fs::OpenOptions::new().write(true).open(&lock) {
-        // SAFETY: flock's only precondition is a valid descriptor, which
-        // `file` owns for the duration of the call.
-        let taken = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0
-            && std::io::Error::last_os_error().kind() == std::io::ErrorKind::WouldBlock;
-        if taken {
+        // try_lock is flock(LOCK_EX|LOCK_NB), which needed an unsafe call of
+        // libc's before std had it. A lock it takes goes again as `file`
+        // closes.
+        if matches!(file.try_lock(), Err(std::fs::TryLockError::WouldBlock)) {
             return true;
         }
     }
@@ -1696,6 +1694,26 @@ mod tests {
         // The socket file a dead daemon leaves behind refuses connections.
         assert!(sony_xm5::sony::socket_path().exists(), "the fixture left no socket file");
         assert!(!daemon_running(), "a dead daemon's socket file counted as a daemon");
+        let _ = std::fs::remove_dir_all(&run);
+    }
+
+    #[test]
+    fn a_held_lock_alone_is_a_daemon_running() {
+        // The case above holds the lock through serve::bind, which listens as
+        // well, so the socket answered for it and the lock was never asked
+        // alone. A daemon between taking its lock and binding, or one whose
+        // socket file somebody removed, has only the lock to say it is there.
+        let env = Env::take(&["XDG_RUNTIME_DIR"]);
+        let run = scratch("lock-alone");
+        env.set("XDG_RUNTIME_DIR", Some(&run));
+        let dir = sony_xm5::sony::runtime_dir();
+        std::fs::create_dir_all(&dir).expect("the runtime directory");
+        let lock = std::fs::File::create(dir.join("daemon.lock")).expect("the lock file");
+        lock.try_lock().expect("nothing else holds the lock");
+        assert!(!sony_xm5::sony::socket_path().exists(), "a socket would answer instead");
+        assert!(daemon_running(), "a held lock with no socket was not seen");
+        drop(lock);
+        assert!(!daemon_running(), "a released lock still counted as a daemon");
         let _ = std::fs::remove_dir_all(&run);
     }
 
