@@ -18,6 +18,10 @@
 //! two jayos documents the comments cite, named where jayos keeps them now:
 //! docs/features/OSK.md and docs/reference/DEPENDENCIES.md.
 //!
+//! `testdir`, the tests' directory that goes when the test is done, is
+//! jayos-core's `testdir.rs` from jayos commit 006360d8, its header this
+//! repository's own, added after the three.
+//!
 //! A fix to one copy is a fix to one copy. If `qs-core` changes one of these,
 //! the change has to be carried here by hand, and the jayos commit above is
 //! where to diff from.
@@ -25,3 +29,4 @@
 pub mod cli;
 pub mod emit;
 pub mod proc;
+pub mod testdir;
