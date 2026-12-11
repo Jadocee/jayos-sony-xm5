@@ -28,11 +28,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-fn work(name: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!("jayos-sony-serve-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("a working directory");
-    base
+/// A working directory of the test's own, gone when the test ends.
+fn work(name: &str) -> sony_xm5::support::testdir::TestDir {
+    sony_xm5::support::testdir::TestDir::named("jayos-sony-serve", name)
 }
 
 fn quick() -> Limits {
