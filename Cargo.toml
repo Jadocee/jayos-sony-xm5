@@ -20,7 +20,7 @@
 [package]
 name = "jayos-sony-xm5"
 description = "Sony WH-1000XM5 headphones over Bluetooth: the MDR protocol, jayos-sonyd and jayos-sony"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2021"
 # Rust's newest stable release, as JayOS's workspace floor is now: Arch's rust
 # and the rustup toolchain JayOS's bootstrap selects are both at it. It was

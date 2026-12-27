@@ -73,14 +73,14 @@ exit 1
 /// `LinkError::NoDevice`'s words: what a machine with nothing connected says.
 const NOTHING_CONNECTED: &str = "no connected headset speaks this protocol";
 
+/// The daemon's home, gone with the test that made it.
 struct Home {
-    base: PathBuf,
+    base: sony_xm5::support::testdir::TestDir,
 }
 
 impl Home {
     fn new(name: &str) -> Home {
-        let base = std::env::temp_dir().join(format!("jayos-sonyd-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = sony_xm5::support::testdir::TestDir::named("jayos-sonyd", name);
         std::fs::create_dir_all(base.join("state")).expect("a state directory");
         std::fs::create_dir_all(base.join("run")).expect("a runtime directory");
         // The daemon's whole PATH, and nothing in it but the stand-in. Single
@@ -106,7 +106,7 @@ impl Home {
             .env("XDG_STATE_HOME", self.base.join("state"))
             .env("XDG_RUNTIME_DIR", self.base.join("run"))
             // So the daemon's own fallbacks are never what is under test.
-            .env("HOME", &self.base)
+            .env("HOME", self.base.path())
             // And so the machine's Bluetooth never is: see the header.
             .env("PATH", self.base.join("path"))
             .stdout(Stdio::piped())
@@ -151,7 +151,7 @@ impl Home {
             .arg(verb)
             .env("XDG_STATE_HOME", self.base.join("state"))
             .env("XDG_RUNTIME_DIR", self.base.join("run"))
-            .env("HOME", &self.base)
+            .env("HOME", self.base.path())
             .env("PATH", std::env::join_paths(path).expect("a PATH"))
             .env("QS_BIN_DIR", &bin)
             .env_remove("QS_BIN")
