@@ -8,7 +8,8 @@ each other). The first is `1.0.0`, the crate's version since it moved out of
 JayOS. The second is `1.0.1`: a workflow runs only when its tag is pushed, and
 from the file at that tag, so `v1.0.0`'s run, refused at the check for want of
 mold (below), is not run again, and the step that installs mold reaches a
-release only in the version after it.
+release only in the version after it. `1.0.2` changes nothing the daemon does:
+its tests take their directories away when they end.
 
 JayOS builds a release and nothing else, since 2026-11-12. Its recipe,
 `pkgbuilds/jayos-sony-xm5/PKGBUILD` there, pins one by tag and by commit, and
