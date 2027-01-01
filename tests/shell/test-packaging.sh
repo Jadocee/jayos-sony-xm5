@@ -36,7 +36,9 @@ else
 fi
 
 # Sourced in a subshell for each question, so nothing it sets leaks into the
-# next case.
+# next case. It is the recipe that reads startdir, and a recipe is no script of
+# ShellCheck's to follow.
+# shellcheck disable=SC2034,SC1090
 recipe() { ( set +u; startdir="$ROOT/packaging/arch"; source "$RECIPE"; eval "$1" ); }
 
 # THE VERSION IS THE CRATE'S. Written out rather than computed (the recipe
@@ -97,6 +99,8 @@ for h in $helpers; do
     printf '#!/bin/sh\n' > "$srcdir/target/release/$h"
     chmod 755 "$srcdir/target/release/$h"
 done
+# As recipe() sources it.
+# shellcheck disable=SC2034,SC1090
 if ( set +u; startdir="$ROOT/packaging/arch"; source "$RECIPE"; \
      srcdir="$srcdir" pkgdir="$pkgdir"; package ) 2>"$WORK/err"; then
     pass "package() runs"

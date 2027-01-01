@@ -50,11 +50,12 @@ The daemon is off until something starts it. In JayOS that is the
 
     tools/check.sh
 
-Runs `cargo test --locked`, Clippy over every target with its warnings
-refused, rustfmt's check against `rustfmt.toml`, the shell suites in
-`tests/shell/`, and a syntax check over every tracked script. Exit 0 is clean,
-1 is a failure, 2 is "could not run" (no cargo, Clippy, rustfmt or jq) --
-which is not the same answer as clean and is not reported as one.
+Runs a syntax check over every script, `cargo test --locked`, Clippy over
+every target with its warnings refused, rustfmt's check against
+`rustfmt.toml`, ShellCheck at severity warning over every script, and the
+shell suites in `tests/shell/`. Exit 0 is clean, 1 is a failure, 2 is "could
+not run" (no cargo, Clippy, rustfmt, ShellCheck or jq) -- which is not the same
+answer as clean and is not reported as one.
 
 No test reaches the machine's Bluetooth, so the package's `check()` is safe on
 a machine with a headset connected: the daemons the tests start are given a

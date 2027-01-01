@@ -49,8 +49,8 @@ and never pushed is no release. After the tag is made it is verified against
 and a tag that fails is deleted before anything is pushed.
 
 `tools/check.sh` is the whole gate, and it is honest about it: exit 2, "not
-exercised", where mold, cargo, Clippy, rustfmt or jq is missing, which the
-release refuses as it refuses a failure.
+exercised", where mold, cargo, Clippy, rustfmt, ShellCheck or jq is missing,
+which the release refuses as it refuses a failure.
 
 `.github/workflows/release.yml` runs on the pushed tag. It holds no key and
 makes no tag: `tools/publish-release.sh verify` asks again that the tag is
@@ -74,6 +74,13 @@ Ubuntu's runner has no mold, the linker the recipe builds with, so the
 workflow installs it from Ubuntu's archive before the check. Without it the
 check lists that link as not exercised and exits 2, and the release is
 refused, as `v1.0.0`'s was.
+
+The check holds every shell script to ShellCheck with
+`--extended-analysis=false`, an option ShellCheck took from 0.10.0, since
+2027-01-01. Ubuntu 24.04's archive carries 0.9.0, which refuses it, so the
+workflow installs 0.12.0 from the project's own release before the check,
+refused unless its tarball has the sha256 pinned beside the step. The machine
+a release is made on needs ShellCheck 0.10 or later as well.
 
 Then, in JayOS, `tools/package-release.sh jayos-sony-xm5 <version> --apply`
 pins the release: it fetches the tag, verifies it against JayOS's own

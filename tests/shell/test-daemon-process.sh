@@ -312,12 +312,12 @@ else
 fi
 # `grep -c` prints 0 AND exits 1 on no match, so `|| echo 0` would make this
 # "0\n0"; the empty case is a missing file, handled by the default instead.
-lines=$(grep -c 'no decoder for command 0x66' "$STATE/daemon.log" 2>/dev/null)
-lines=${lines:-0}
-if [[ "$lines" == "1" ]]; then
+kept=$(grep -c 'no decoder for command 0x66' "$STATE/daemon.log" 2>/dev/null)
+kept=${kept:-0}
+if [[ "$kept" == "1" ]]; then
     pass "and daemon.log holds the second run alone"
 else
-    bad "daemon.log holds $lines 'no decoder' lines after a restart, not 1"
+    bad "daemon.log holds $kept 'no decoder' lines after a restart, not 1"
 fi
 
 echo
